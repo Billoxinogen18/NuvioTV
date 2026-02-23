@@ -328,7 +328,6 @@
     <string name="layout_reset_default">Przywróć domyślne</string>
     <string name="layout_custom">Niestandardowy</string>
 
-
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">Oceny MDBList</string>
     <string name="mdblist_subtitle">Konfiguruj zewnętrzne oceny widoczne w szczegółach</string>
@@ -458,7 +457,6 @@
     <string name="profile_addons">dodatki</string>
     <string name="profile_plugins">wtyczki</string>
 
-
     <!-- AddonManagerScreen -->
     <string name="addon_title">Dodatki</string>
     <string name="addon_readonly_notice">Używasz dodatków profilu głównego - nie można ich zmienić</string>
@@ -493,7 +491,6 @@
     <string name="catalog_order_disabled_on_home">Wyłączony na ekranie głównym</string>
     <string name="catalog_order_enable">Włącz</string>
     <string name="catalog_order_disable">Wyłącz</string>
-
 
     <!-- StreamScreen -->
     <string name="stream_retry">Ponów</string>
@@ -554,7 +551,6 @@
 
     <!-- NextEpisodeCardOverlay -->
     <string name="next_episode_label">Następny odcinek</string>
-
 
     <!-- SearchScreen -->
     <string name="search_keyboard_hint">Naciśnij Gotowe na klawiaturze, aby wyszukać</string>
@@ -680,6 +676,11 @@
     <string name="update_title">Aktualizacja aplikacji</string>
     <string name="update_downloading">Pobieranie aktualizacji</string>
     <string name="update_unknown_sources">Zezwól na instalację z nieznanych źródeł, aby kontynuować.</string>
+    <string name="update_close">Zamknij</string>
+    <string name="update_open_settings">Otwórz ustawienia</string>
+    <string name="update_install">Zainstaluj</string>
+    <string name="update_ignore">Ignoruj</string>
+    
     <!-- AccountScreen -->
     <string name="account_title">Konto</string>
     <string name="account_sign_in_description">Zaloguj sie, aby synchronizowac biblioteke, postep ogladania, dodatki i wtyczki miedzy urzadzeniami. Synchronizacja biblioteki i postepu dziala tylko gdy Trakt nie jest podlaczony.</string>
@@ -734,9 +735,4 @@
     <string name="nav_addons">Dodatki</string>
     <string name="nav_settings">Ustawienia</string>
     <string name="cd_expand_sidebar">Rozwiń pasek boczny</string>
-
-    <string name="update_close">Zamknij</string>
-    <string name="update_open_settings">Otwórz ustawienia</string>
-    <string name="update_install">Zainstaluj</string>
-    <string name="update_ignore">Ignoruj</string>
 </resources>
