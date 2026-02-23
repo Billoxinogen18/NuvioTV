@@ -55,8 +55,8 @@ fun MDBListSettingsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SettingsDetailHeader(
-            title = stringResource(R.string.mdblist_title),
-            subtitle = stringResource(R.string.mdblist_subtitle)
+            title = "Puntuaciones MDBList",
+            subtitle = "Configura las puntuaciones externas que se muestran en la pantalla de detalles"
         )
 
         SettingsGroupCard(
@@ -70,8 +70,8 @@ fun MDBListSettingsContent(
             ) {
                 item(key = "mdblist_enabled") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.mdblist_enable_title),
-                        subtitle = stringResource(R.string.mdblist_enable_subtitle),
+                        title = "Activar Puntuaciones MDBList",
+                        subtitle = "Obtener puntuaciones de proveedores externos en la pantalla de detalles de metadatos",
                         checked = uiState.enabled,
                         onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleEnabled(!uiState.enabled)) },
                         modifier = if (initialFocusRequester != null) {
@@ -84,9 +84,9 @@ fun MDBListSettingsContent(
 
                 item(key = "mdblist_api_key") {
                     SettingsActionRow(
-                        title = stringResource(R.string.mdblist_api_key_title),
-                        subtitle = stringResource(R.string.mdblist_api_key_subtitle),
-                        value = maskApiKey(uiState.apiKey, stringResource(R.string.mdblist_not_set)),
+                        title = "Clave API (API Key)",
+                        subtitle = "Requerida para obtener puntuaciones desde MDBList",
+                        value = maskApiKey(uiState.apiKey),
                         onClick = { showApiKeyDialog = true },
                         enabled = uiState.enabled
                     )
@@ -94,8 +94,8 @@ fun MDBListSettingsContent(
 
                 item(key = "mdblist_trakt") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.mdblist_trakt_title),
-                        subtitle = stringResource(R.string.mdblist_trakt_subtitle),
+                        title = "Trakt",
+                        subtitle = "Mostrar puntuación de Trakt",
                         checked = uiState.showTrakt,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleTrakt(!uiState.showTrakt)) }
@@ -104,8 +104,8 @@ fun MDBListSettingsContent(
 
                 item(key = "mdblist_imdb") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.mdblist_imdb_title),
-                        subtitle = stringResource(R.string.mdblist_imdb_subtitle),
+                        title = "IMDb",
+                        subtitle = "Mostrar puntuación de IMDb (oculta la línea predeterminada de IMDb cuando está disponible)",
                         checked = uiState.showImdb,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleImdb(!uiState.showImdb)) }
@@ -114,8 +114,8 @@ fun MDBListSettingsContent(
 
                 item(key = "mdblist_tmdb") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.mdblist_tmdb_title),
-                        subtitle = stringResource(R.string.mdblist_tmdb_subtitle),
+                        title = "TMDB",
+                        subtitle = "Mostrar puntuación de TMDB",
                         checked = uiState.showTmdb,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleTmdb(!uiState.showTmdb)) }
@@ -124,8 +124,8 @@ fun MDBListSettingsContent(
 
                 item(key = "mdblist_letterboxd") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.mdblist_letterboxd_title),
-                        subtitle = stringResource(R.string.mdblist_letterboxd_subtitle),
+                        title = "Letterboxd",
+                        subtitle = "Mostrar puntuación de Letterboxd",
                         checked = uiState.showLetterboxd,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleLetterboxd(!uiState.showLetterboxd)) }
@@ -134,8 +134,8 @@ fun MDBListSettingsContent(
 
                 item(key = "mdblist_tomatoes") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.mdblist_tomatoes_title),
-                        subtitle = stringResource(R.string.mdblist_tomatoes_subtitle),
+                        title = "Rotten Tomatoes",
+                        subtitle = "Mostrar puntuación de la crítica (Tomatometer)",
                         checked = uiState.showTomatoes,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleTomatoes(!uiState.showTomatoes)) }
@@ -144,8 +144,8 @@ fun MDBListSettingsContent(
 
                 item(key = "mdblist_audience") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.mdblist_audience_title),
-                        subtitle = stringResource(R.string.mdblist_audience_subtitle),
+                        title = "Audience Score",
+                        subtitle = "Mostrar puntuación de la audiencia",
                         checked = uiState.showAudience,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleAudience(!uiState.showAudience)) }
@@ -154,8 +154,8 @@ fun MDBListSettingsContent(
 
                 item(key = "mdblist_metacritic") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.mdblist_metacritic_title),
-                        subtitle = stringResource(R.string.mdblist_metacritic_subtitle),
+                        title = "Metacritic",
+                        subtitle = "Mostrar puntuación de Metacritic",
                         checked = uiState.showMetacritic,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(MDBListSettingsEvent.ToggleMetacritic(!uiState.showMetacritic)) }
@@ -195,8 +195,8 @@ private fun MDBListApiKeyDialog(
 
     NuvioDialog(
         onDismiss = onDismiss,
-        title = stringResource(R.string.mdblist_dialog_title),
-        subtitle = stringResource(R.string.mdblist_dialog_subtitle),
+        title = "Clave API de MDBList",
+        subtitle = "Introduce tu API Key para obtener puntuaciones externas",
         width = 700.dp
     ) {
         Card(
@@ -244,7 +244,7 @@ private fun MDBListApiKeyDialog(
                     decorationBox = { innerTextField ->
                         if (value.isBlank()) {
                             Text(
-                                text = stringResource(R.string.mdblist_dialog_placeholder),
+                                text = "Introduce la clave API de MDBList",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = NuvioColors.TextTertiary
                             )
@@ -266,7 +266,7 @@ private fun MDBListApiKeyDialog(
                     contentColor = NuvioColors.TextPrimary
                 )
             ) {
-                Text(stringResource(R.string.action_cancel))
+                Text("Cancelar")
             }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
@@ -276,7 +276,7 @@ private fun MDBListApiKeyDialog(
                     contentColor = NuvioColors.TextPrimary
                 )
             ) {
-                Text(stringResource(R.string.action_clear))
+                Text("Limpiar")
             }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
@@ -286,7 +286,7 @@ private fun MDBListApiKeyDialog(
                     contentColor = NuvioColors.TextPrimary
                 )
             ) {
-                Text(stringResource(R.string.action_save))
+                Text("Guardar")
             }
         }
     }
@@ -294,6 +294,6 @@ private fun MDBListApiKeyDialog(
 
 private fun maskApiKey(key: String, notSetLabel: String): String {
     val trimmed = key.trim()
-    if (trimmed.isBlank()) return notSetLabel
+    if (trimmed.isBlank()) return "No configurada"
     return if (trimmed.length <= 4) "••••" else "••••••${trimmed.takeLast(4)}"
 }

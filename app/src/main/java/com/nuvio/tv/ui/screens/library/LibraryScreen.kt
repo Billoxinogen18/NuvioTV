@@ -135,7 +135,7 @@ fun LibraryScreen(
             ) {
                 LoadingIndicator()
                 Text(
-                    text = stringResource(R.string.library_syncing),
+                    text = "Sincronizando biblioteca de Trakt...",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioColors.TextSecondary
                 )
@@ -160,7 +160,7 @@ fun LibraryScreen(
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.library_title),
+                    text = "Biblioteca",
                     style = MaterialTheme.typography.headlineMedium,
                     color = if (showBuiltInHeader) NuvioColors.TextPrimary else Color.Transparent,
                     fontWeight = FontWeight.SemiBold,
@@ -218,14 +218,14 @@ fun LibraryScreen(
 
         item {
             if (uiState.visibleItems.isEmpty()) {
-                val selectedTypeLabel = uiState.selectedTypeTab?.let { localizedTypeLabel(it.key) }?.lowercase() ?: stringResource(R.string.library_type_items)
+                val selectedTypeLabel = uiState.selectedTypeTab?.label?.lowercase() ?: "elementos"
                 val title = when (uiState.sourceMode) {
-                    LibrarySourceMode.LOCAL -> stringResource(R.string.library_empty_local_title, selectedTypeLabel)
-                    LibrarySourceMode.TRAKT -> stringResource(R.string.library_empty_trakt_title, selectedTypeLabel)
+                    LibrarySourceMode.LOCAL -> "Aún no hay $selectedTypeLabel"
+                    LibrarySourceMode.TRAKT -> "No hay $selectedTypeLabel en esta lista"
                 }
                 val subtitle = when (uiState.sourceMode) {
-                    LibrarySourceMode.LOCAL -> stringResource(R.string.library_empty_local_subtitle)
-                    LibrarySourceMode.TRAKT -> stringResource(R.string.library_empty_trakt_subtitle)
+                    LibrarySourceMode.LOCAL -> "Empieza a guardar tus favoritos para verlos aquí"
+                    LibrarySourceMode.TRAKT -> "Usa el botón + en los detalles para añadir elementos"
                 }
                 EmptyScreenState(
                     title = title,
@@ -334,9 +334,8 @@ private fun LibrarySelectorsRow(
     onSelectType: (LibraryTypeTab) -> Unit,
     onSelectSort: (LibrarySortOption) -> Unit
 ) {
-    val selectedListLabel = listTabs.firstOrNull { it.key == selectedListKey }?.title ?: "Select"
-    val selectedTypeLabel = selectedTypeTab?.let { localizedTypeLabel(it.key) } ?: stringResource(R.string.library_type_all)
-    val selectedSortLabel = selectedSortOption.label
+    val selectedListLabel = listTabs.firstOrNull { it.key == selectedListKey }?.title ?: "Seleccionar"
+    val selectedTypeLabel = selectedTypeTab?.label ?: "Todos"
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -348,7 +347,7 @@ private fun LibrarySelectorsRow(
                     .weight(1f)
                     .padding(start = 48.dp)
                     .focusRequester(primaryFocusRequester),
-                title = stringResource(R.string.library_filter_list),
+                title = "Lista",
                 value = selectedListLabel,
                 expanded = expandedPicker == "list",
                 options = listTabs.map { LibraryOption(it.title, it.key) },
@@ -366,7 +365,7 @@ private fun LibrarySelectorsRow(
                     .padding(start = 48.dp, end = 48.dp)
                     .focusRequester(primaryFocusRequester)
             },
-            title = stringResource(R.string.library_filter_type),
+            title = "Tipo",
             value = selectedTypeLabel,
             expanded = expandedPicker == "type",
             options = typeTabs.map { LibraryOption(localizedTypeLabel(it.key), it.key) },
@@ -460,7 +459,7 @@ private fun LibraryDropdownPicker(
                     )
                     Icon(
                         imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                        contentDescription = if (expanded) "Contraer $title" else "Expandir $title",
                         tint = if (isFocused) NuvioColors.FocusRing else NuvioColors.TextSecondary
                     )
                 }
@@ -527,7 +526,7 @@ private fun LibraryActionsRow(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text(stringResource(R.string.library_manage_lists))
+            Text("Gestionar listas")
         }
         Button(
             onClick = onRefresh,
@@ -537,7 +536,7 @@ private fun LibraryActionsRow(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text(if (isSyncing) "Syncing..." else "Sync")
+            Text(if (isSyncing) "Sincronizando..." else "Sincronizar")
         }
     }
 }
@@ -579,7 +578,7 @@ private fun ManageListsDialog(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    text = stringResource(R.string.library_manage_trakt_lists),
+                    text = "Gestionar listas de Trakt",
                     style = MaterialTheme.typography.titleLarge,
                     color = NuvioColors.TextPrimary
                 )
@@ -594,7 +593,7 @@ private fun ManageListsDialog(
 
                 if (personalTabs.isEmpty()) {
                     Text(
-                        text = stringResource(R.string.library_no_lists),
+                        text = "Aún no hay listas personales.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = NuvioTheme.extendedColors.textSecondary
                     )
@@ -640,7 +639,7 @@ private fun ManageListsDialog(
                             containerColor = NuvioColors.BackgroundCard,
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text(stringResource(R.string.library_list_create)) }
+                    ) { Text("Crear") }
                     Button(
                         onClick = onEdit,
                         enabled = !pending && selectedKey != null,
@@ -648,7 +647,7 @@ private fun ManageListsDialog(
                             containerColor = NuvioColors.BackgroundCard,
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text(stringResource(R.string.library_list_edit)) }
+                    ) { Text("Editar") }
                     Button(
                         onClick = onMoveUp,
                         enabled = !pending && selectedKey != null,
@@ -656,7 +655,7 @@ private fun ManageListsDialog(
                             containerColor = NuvioColors.BackgroundCard,
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text(stringResource(R.string.library_list_move_up)) }
+                    ) { Text("Subir") }
                     Button(
                         onClick = onMoveDown,
                         enabled = !pending && selectedKey != null,
@@ -664,7 +663,7 @@ private fun ManageListsDialog(
                             containerColor = NuvioColors.BackgroundCard,
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text(stringResource(R.string.library_list_move_down)) }
+                    ) { Text("Bajar") }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -675,7 +674,7 @@ private fun ManageListsDialog(
                             containerColor = Color(0xFF4A2323),
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text(stringResource(R.string.library_list_delete)) }
+                    ) { Text("Eliminar") }
                     Button(
                         onClick = onDismiss,
                         enabled = !pending,
@@ -684,7 +683,7 @@ private fun ManageListsDialog(
                             containerColor = NuvioColors.BackgroundCard,
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text(stringResource(R.string.library_list_close)) }
+                    ) { Text("Cerrar") }
                 }
             }
         }
@@ -720,7 +719,7 @@ private fun ListEditorDialog(
 
     NuvioDialog(
         onDismiss = onCancel,
-        title = if (state.mode == LibraryListEditorState.Mode.CREATE) "Create List" else "Edit List",
+        title = if (state.mode == LibraryListEditorState.Mode.CREATE) "Crear lista" else "Editar lista",
         width = 560.dp
     ) {
         androidx.compose.material3.OutlinedTextField(
@@ -754,7 +753,7 @@ private fun ListEditorDialog(
                     keyboardController?.hide()
                 }
             ),
-            label = { androidx.compose.material3.Text(stringResource(R.string.library_list_name_label)) },
+            label = { androidx.compose.material3.Text("Nombre") },
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedTextColor = NuvioColors.TextPrimary,
                 unfocusedTextColor = NuvioColors.TextPrimary,
@@ -792,7 +791,7 @@ private fun ListEditorDialog(
             readOnly = !descriptionEditing,
             minLines = 3,
             maxLines = 5,
-            label = { androidx.compose.material3.Text(stringResource(R.string.library_list_description_label)) },
+            label = { androidx.compose.material3.Text("Descripción") },
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedTextColor = NuvioColors.TextPrimary,
                 unfocusedTextColor = NuvioColors.TextPrimary,
@@ -807,7 +806,7 @@ private fun ListEditorDialog(
         )
 
         Text(
-            text = stringResource(R.string.library_list_privacy),
+            text = "Privacidad",
             style = MaterialTheme.typography.bodyMedium,
             color = NuvioTheme.extendedColors.textSecondary
         )
@@ -815,6 +814,12 @@ private fun ListEditorDialog(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(TraktListPrivacy.entries.toList(), key = { it.name }) { privacy ->
                 val selected = privacy == state.privacy
+                val labelTraducida = when(privacy.apiValue.lowercase()) {
+                    "private" -> "Privada"
+                    "public" -> "Pública"
+                    "friends" -> "Amigos"
+                    else -> privacy.apiValue.replaceFirstChar { it.uppercase() }
+                }
                 Button(
                     onClick = { onPrivacyChanged(privacy) },
                     enabled = !pending,
@@ -823,7 +828,7 @@ private fun ListEditorDialog(
                         contentColor = NuvioColors.TextPrimary
                     )
                 ) {
-                    Text(privacy.apiValue.replaceFirstChar { it.uppercase() })
+                    Text(labelTraducida)
                 }
             }
         }
@@ -837,7 +842,7 @@ private fun ListEditorDialog(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text(if (pending) "Saving..." else "Save")
+            Text(if (pending) "Guardando..." else "Guardar")
         }
     }
 }
@@ -851,8 +856,8 @@ private fun ConfirmDeleteDialog(
 ) {
     NuvioDialog(
         onDismiss = onCancel,
-        title = stringResource(R.string.library_delete_title),
-        subtitle = stringResource(R.string.library_delete_subtitle),
+        title = "¿Eliminar esta lista?",
+        subtitle = "Esto elimina la lista y todos sus elementos de Trakt.",
         width = 420.dp
     ) {
         Button(
@@ -864,7 +869,7 @@ private fun ConfirmDeleteDialog(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text(stringResource(R.string.library_list_delete))
+            Text("Eliminar")
         }
     }
 }

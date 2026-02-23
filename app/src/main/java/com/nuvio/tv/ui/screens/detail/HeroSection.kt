@@ -195,7 +195,7 @@ fun HeroContentSection(
                 exit = fadeOut(tween(300))
             ) {
                 Text(
-                    text = stringResource(R.string.hero_press_back_trailer),
+                    text = "Presiona atrás para salir del tráiler",
                     style = MaterialTheme.typography.labelMedium,
                     color = NuvioColors.TextTertiary,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -215,8 +215,8 @@ fun HeroContentSection(
                     ) {
                         PlayButton(
                             text = nextToWatch?.displayText ?: when {
-                                nextEpisode != null -> stringResource(R.string.hero_play_episode, nextEpisode.season ?: 0, nextEpisode.episode ?: 0)
-                                else -> stringResource(R.string.hero_play)
+                                nextEpisode != null -> "Reproducir S${nextEpisode.season?.toString()?.padStart(2, '0')}E${nextEpisode.episode?.toString()?.padStart(2, '0')}"
+                                else -> "Reproducir"
                             },
                             onClick = onPlayClick,
                             focusRequester = playButtonFocusRequester,
@@ -231,7 +231,7 @@ fun HeroContentSection(
                             } else {
                                 null
                             },
-                            contentDescription = if (isInLibrary) stringResource(R.string.hero_remove_from_library) else stringResource(R.string.hero_add_to_library),
+                            contentDescription = if (isInLibrary) "Eliminar de la biblioteca" else "Añadir a la biblioteca",
                             onClick = onToggleLibrary,
                             onLongPress = onLibraryLongPress
                         )
@@ -244,9 +244,9 @@ fun HeroContentSection(
                                     Icons.Default.VisibilityOff
                                 },
                                 contentDescription = if (isMovieWatched) {
-                                    stringResource(R.string.hero_mark_unwatched)
+                                    "Marcar como no vista"
                                 } else {
-                                    stringResource(R.string.hero_mark_watched)
+                                    "Marcar como vista"
                                 },
                                 onClick = onToggleMovieWatched,
                                 enabled = !isMovieWatchedPending,
@@ -259,7 +259,7 @@ fun HeroContentSection(
                         if (trailerAvailable) {
                             ActionIconButtonPainter(
                                 painter = trailerPainter,
-                                contentDescription = stringResource(R.string.hero_play_trailer),
+                                contentDescription = "Reproducir tráiler",
                                 onClick = onTrailerClick
                             )
                         }
@@ -268,6 +268,20 @@ fun HeroContentSection(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Director/Writer line above description
+                    val directorLine = meta.director.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                    val writerLine = meta.writer.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                    val creditLine = if (!directorLine.isNullOrBlank()) {
+                        if (meta.apiType in listOf("series", "tv")) {
+                            "Creador: $directorLine"
+                        } else {
+                            "Director: $directorLine"
+                        }
+                    } else if (!writerLine.isNullOrBlank()) {
+                        "Escritor: $writerLine"
+                    } else {
+                        null
+                    }
+
                     if (!creditLine.isNullOrBlank()) {
                         Text(
                             text = creditLine,
@@ -565,7 +579,7 @@ private fun MetaInfoRow(
                 ) {
                     AsyncImage(
                         model = imdbModel,
-                        contentDescription = stringResource(R.string.cd_rating),
+                        contentDescription = "Puntuación",
                         modifier = Modifier.size(30.dp),
                         contentScale = ContentScale.Fit
                     )

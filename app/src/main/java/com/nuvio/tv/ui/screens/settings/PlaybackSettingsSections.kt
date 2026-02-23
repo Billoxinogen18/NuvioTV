@@ -75,9 +75,9 @@ private data class PlaybackStreamSelectionUi(
 
 private fun frameRateMatchingModeLabel(mode: FrameRateMatchingMode, off: String, onStart: String, onStartStop: String): String {
     return when (mode) {
-        FrameRateMatchingMode.OFF -> off
-        FrameRateMatchingMode.START -> onStart
-        FrameRateMatchingMode.START_STOP -> onStartStop
+        FrameRateMatchingMode.OFF -> "Desactivado"
+        FrameRateMatchingMode.START -> "Al iniciar"
+        FrameRateMatchingMode.START_STOP -> "Al iniciar/detener"
     }
 }
 
@@ -208,8 +208,8 @@ internal fun PlaybackSettingsSections(
     ) {
         playbackCollapsibleSection(
             keyPrefix = "general",
-            title = strSectionGeneral,
-            description = strSectionGeneralDesc,
+            title = "General",
+            description = "Comportamiento principal de reproducción.",
             expanded = generalExpanded,
             onToggle = { generalExpanded = !generalExpanded },
             focusRequester = generalHeaderFocus,
@@ -218,8 +218,8 @@ internal fun PlaybackSettingsSections(
             item(key = "general_loading_overlay") {
                 ToggleSettingsItem(
                     icon = Icons.Default.Image,
-                    title = stringResource(R.string.playback_loading_overlay),
-                    subtitle = stringResource(R.string.playback_loading_overlay_sub),
+                    title = "Pantalla de carga",
+                    subtitle = "Mostrar pantalla de carga hasta que aparezca el primer fotograma.",
                     isChecked = playerSettings.loadingOverlayEnabled,
                     onCheckedChange = onSetLoadingOverlayEnabled,
                     onFocused = { focusedSection = PlaybackSection.GENERAL },
@@ -230,8 +230,8 @@ internal fun PlaybackSettingsSections(
             item(key = "general_pause_overlay") {
                 ToggleSettingsItem(
                     icon = Icons.Default.PauseCircle,
-                    title = stringResource(R.string.playback_pause_overlay),
-                    subtitle = stringResource(R.string.playback_pause_overlay_sub),
+                    title = "Información al pausar",
+                    subtitle = "Mostrar información de la serie/película tras 5 segundos en pausa.",
                     isChecked = playerSettings.pauseOverlayEnabled,
                     onCheckedChange = onSetPauseOverlayEnabled,
                     onFocused = { focusedSection = PlaybackSection.GENERAL },
@@ -242,8 +242,8 @@ internal fun PlaybackSettingsSections(
             item(key = "general_osd_clock") {
                 ToggleSettingsItem(
                     icon = Icons.Default.Timer,
-                    title = "OSD Clock",
-                    subtitle = stringResource(R.string.playback_show_clock_sub),
+                    title = "Reloj en pantalla",
+                    subtitle = "Mostrar hora actual y de finalización mientras los controles estén visibles.",
                     isChecked = playerSettings.osdClockEnabled,
                     onCheckedChange = onSetOsdClockEnabled,
                     onFocused = { focusedSection = PlaybackSection.GENERAL },
@@ -254,8 +254,8 @@ internal fun PlaybackSettingsSections(
             item(key = "general_skip_intro") {
                 ToggleSettingsItem(
                     icon = Icons.Default.History,
-                    title = stringResource(R.string.playback_skip_intro),
-                    subtitle = stringResource(R.string.playback_skip_intro_sub),
+                    title = "Omitir Intro",
+                    subtitle = "Usar introdb.app para detectar intros y resúmenes.",
                     isChecked = playerSettings.skipIntroEnabled,
                     onCheckedChange = onSetSkipIntroEnabled,
                     onFocused = { focusedSection = PlaybackSection.GENERAL },
@@ -265,8 +265,8 @@ internal fun PlaybackSettingsSections(
 
             item(key = "general_afr_header") {
                 PlaybackSectionHeader(
-                    title = stringResource(R.string.playback_auto_frame_rate),
-                    description = generalUi.frameRateMatchingLabel,
+                    title = "Ajuste automático de fotogramas (AFR)",
+                    description = frameRateMatchingModeLabel(playerSettings.frameRateMatchingMode),
                     expanded = afrExpanded,
                     onToggle = { afrExpanded = !afrExpanded },
                     focusRequester = afrHeaderFocus,
@@ -289,8 +289,8 @@ internal fun PlaybackSettingsSections(
 
         playbackCollapsibleSection(
             keyPrefix = "stream_selection",
-            title = strSectionPlayer,
-            description = strSectionPlayerDesc,
+            title = "Reproductor y Selección de Enlaces",
+            description = "Preferencia de reproductor, reproducción automática y filtros.",
             expanded = streamExpanded,
             onToggle = { streamExpanded = !streamExpanded },
             focusRequester = streamHeaderFocus,
@@ -299,8 +299,12 @@ internal fun PlaybackSettingsSections(
             item(key = "stream_player_preference") {
                 NavigationSettingsItem(
                     icon = Icons.Default.PlayArrow,
-                    title = stringResource(R.string.playback_player),
-                    subtitle = streamSelectionUi.playerPreferenceLabel,
+                    title = "Reproductor",
+                    subtitle = when (playerSettings.playerPreference) {
+                        PlayerPreference.INTERNAL -> "Interno"
+                        PlayerPreference.EXTERNAL -> "Externo"
+                        PlayerPreference.ASK_EVERY_TIME -> "Preguntar siempre"
+                    },
                     onClick = onShowPlayerPreferenceDialog,
                     onFocused = { focusedSection = PlaybackSection.STREAM_SELECTION }
                 )
@@ -326,8 +330,8 @@ internal fun PlaybackSettingsSections(
 
         playbackCollapsibleSection(
             keyPrefix = "audio_trailer",
-            title = strSectionAudio,
-            description = strSectionAudioDesc,
+            title = "Audio y Tráilers",
+            description = "Comportamiento de los tráilers y controles de audio.",
             expanded = audioTrailerExpanded,
             onToggle = { audioTrailerExpanded = !audioTrailerExpanded },
             focusRequester = audioTrailerHeaderFocus,
@@ -350,8 +354,8 @@ internal fun PlaybackSettingsSections(
 
         playbackCollapsibleSection(
             keyPrefix = "subtitles",
-            title = strSectionSubtitles,
-            description = strSectionSubtitlesDesc,
+            title = "Subtítulos",
+            description = "Idioma, estilo y modo de renderizado.",
             expanded = subtitlesExpanded,
             onToggle = { subtitlesExpanded = !subtitlesExpanded },
             focusRequester = subtitlesHeaderFocus,
@@ -451,7 +455,7 @@ private fun PlaybackSectionHeader(
     SettingsActionRow(
         title = title,
         subtitle = description,
-        value = if (expanded) stringResource(R.string.playback_afr_open) else stringResource(R.string.playback_afr_closed),
+        value = if (expanded) "Expandido" else "Contraído",
         onClick = onToggle,
         modifier = Modifier
             .fillMaxWidth()
@@ -471,8 +475,8 @@ private fun FrameRateMatchingModeOptions(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         RenderTypeSettingsItem(
-            title = stringResource(R.string.playback_afr_off),
-            subtitle = stringResource(R.string.playback_afr_off_sub),
+            title = "Desactivado",
+            subtitle = "No cambiar la tasa de refresco de la pantalla.",
             isSelected = selectedMode == FrameRateMatchingMode.OFF,
             onClick = { onSelect(FrameRateMatchingMode.OFF) },
             onFocused = onFocused,
@@ -482,8 +486,8 @@ private fun FrameRateMatchingModeOptions(
         Spacer(modifier = Modifier.height(8.dp))
 
         RenderTypeSettingsItem(
-            title = stringResource(R.string.playback_afr_on_start),
-            subtitle = stringResource(R.string.playback_afr_on_start_sub),
+            title = "Al iniciar",
+            subtitle = "Cambiar cuando comienza la reproducción.",
             isSelected = selectedMode == FrameRateMatchingMode.START,
             onClick = { onSelect(FrameRateMatchingMode.START) },
             onFocused = onFocused,
@@ -493,8 +497,8 @@ private fun FrameRateMatchingModeOptions(
         Spacer(modifier = Modifier.height(8.dp))
 
         RenderTypeSettingsItem(
-            title = stringResource(R.string.playback_afr_on_start_stop),
-            subtitle = stringResource(R.string.playback_afr_on_start_stop_sub),
+            title = "Al iniciar/detener",
+            subtitle = "Cambiar al iniciar y restaurar al detener la reproducción.",
             isSelected = selectedMode == FrameRateMatchingMode.START_STOP,
             onClick = { onSelect(FrameRateMatchingMode.START_STOP) },
             onFocused = onFocused,
@@ -642,9 +646,9 @@ private fun PlayerPreferenceDialog(
     }
 
     val options = listOf(
-        Triple(PlayerPreference.INTERNAL, stringResource(R.string.playback_player_internal), "Use NuvioTV's built-in player"),
-        Triple(PlayerPreference.EXTERNAL, stringResource(R.string.playback_player_external), stringResource(R.string.playback_player_external_desc)),
-        Triple(PlayerPreference.ASK_EVERY_TIME, stringResource(R.string.playback_player_ask), stringResource(R.string.playback_player_ask_desc))
+        Triple(PlayerPreference.INTERNAL, "Interno", "Usar el reproductor integrado de NuvioTV"),
+        Triple(PlayerPreference.EXTERNAL, "Externo", "Abrir siempre los enlaces en una aplicación externa"),
+        Triple(PlayerPreference.ASK_EVERY_TIME, "Preguntar siempre", "Elegir el reproductor en cada ocasión")
     )
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -659,7 +663,7 @@ private fun PlayerPreferenceDialog(
                     .padding(24.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.playback_player),
+                    text = "Reproductor",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary
                 )
@@ -716,7 +720,7 @@ private fun PlayerPreferenceDialog(
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Icon(
                                         imageVector = Icons.Default.Check,
-                                        contentDescription = stringResource(R.string.cd_selected),
+                                        contentDescription = "Seleccionado",
                                         tint = NuvioColors.Primary,
                                         modifier = Modifier.size(20.dp)
                                     )

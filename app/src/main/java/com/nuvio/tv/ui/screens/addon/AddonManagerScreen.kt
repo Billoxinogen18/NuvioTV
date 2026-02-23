@@ -179,7 +179,7 @@ fun AddonManagerScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
-                            text = stringResource(R.string.addon_readonly_notice),
+                            text = "Usando los addons del perfil principal (no se pueden modificar)",
                             style = MaterialTheme.typography.bodyMedium,
                             color = NuvioColors.TextSecondary,
                             modifier = androidx.compose.ui.Modifier.padding(16.dp)
@@ -199,7 +199,7 @@ fun AddonManagerScreen(
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
                             Text(
-                                text = stringResource(R.string.addon_install_title),
+                                text = "Instalar addon",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = NuvioColors.TextPrimary
                             )
@@ -293,7 +293,7 @@ fun AddonManagerScreen(
                                     ),
                                     shape = ButtonDefaults.shape(RoundedCornerShape(12.dp))
                                 ) {
-                                    Text(text = if (uiState.isInstalling) stringResource(R.string.addon_installing) else stringResource(R.string.addon_install_btn))
+                                    Text(text = if (uiState.isInstalling) "Instalando..." else "Instalar")
                                 }
                             }
 
@@ -327,7 +327,7 @@ fun AddonManagerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = stringResource(R.string.addon_installed_section),
+                        text = "Instalados",
                         style = MaterialTheme.typography.titleLarge,
                         color = NuvioColors.TextPrimary
                     )
@@ -341,7 +341,7 @@ fun AddonManagerScreen(
             if (uiState.installedAddons.isEmpty() && !uiState.isLoading) {
                 item {
                     Text(
-                        text = stringResource(R.string.addon_empty),
+                        text = "No hay addons instalados. Añade uno para empezar.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = NuvioColors.TextSecondary
                     )
@@ -431,12 +431,12 @@ private fun ManageFromPhoneCard(onClick: () -> Unit) {
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
                     Text(
-                        text = stringResource(R.string.addon_manage_from_phone_title),
+                        text = "Gestionar desde el teléfono",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = NuvioColors.TextPrimary
                     )
                     Text(
-                        text = stringResource(R.string.addon_manage_from_phone_subtitle),
+                        text = "Escanea un código QR para gestionar addons y catálogos desde tu teléfono",
                         style = MaterialTheme.typography.bodySmall,
                         color = NuvioColors.TextSecondary
                     )
@@ -492,12 +492,12 @@ private fun CatalogOrderEntryCard(onClick: () -> Unit) {
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
                     Text(
-                        text = stringResource(R.string.addon_reorder_title),
+                        text = "Reordenar catálogos de Inicio",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = NuvioColors.TextPrimary
                     )
                     Text(
-                        text = stringResource(R.string.addon_reorder_subtitle),
+                        text = "Controla el orden de las filas en Inicio (Clásico + Moderno + Cuadrícula)",
                         style = MaterialTheme.typography.bodySmall,
                         color = NuvioColors.TextSecondary
                     )
@@ -541,7 +541,7 @@ private fun QrCodeOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = stringResource(R.string.addon_qr_scan_instruction),
+                text = "Escanea con tu teléfono para gestionar addons y catálogos",
                 style = MaterialTheme.typography.bodyMedium,
                 color = NuvioColors.TextSecondary,
                 textAlign = TextAlign.Center
@@ -552,7 +552,7 @@ private fun QrCodeOverlay(
             if (qrBitmap != null) {
                 Image(
                     bitmap = qrBitmap.asImageBitmap(),
-                    contentDescription = "QR Code",
+                    contentDescription = "Código QR",
                     modifier = Modifier.size(220.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -599,7 +599,7 @@ private fun QrCodeOverlay(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.addon_qr_close),
+                        text = "Cerrar",
                         color = NuvioColors.TextPrimary
                     )
                 }
@@ -645,7 +645,7 @@ private fun ConfirmAddonChangesDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = stringResource(R.string.addon_confirm_title),
+                    text = "Confirmar cambios en addons y catálogos",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary
                 )
@@ -653,7 +653,7 @@ private fun ConfirmAddonChangesDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = stringResource(R.string.addon_confirm_subtitle),
+                    text = "Se realizaron los siguientes cambios desde el teléfono:",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioColors.TextSecondary
                 )
@@ -677,7 +677,7 @@ private fun ConfirmAddonChangesDialog(
                     ) {
                         if (pendingChange.addedUrls.isNotEmpty()) {
                             Text(
-                                text = stringResource(R.string.addon_confirm_added),
+                                text = "Añadidos:",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = NuvioColors.Success,
                                 modifier = Modifier
@@ -700,7 +700,7 @@ private fun ConfirmAddonChangesDialog(
 
                         if (pendingChange.removedUrls.isNotEmpty()) {
                             Text(
-                                text = stringResource(R.string.addon_confirm_removed),
+                                text = "Eliminados:",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = NuvioColors.Error,
                                 modifier = Modifier
@@ -723,7 +723,7 @@ private fun ConfirmAddonChangesDialog(
 
                         if (pendingChange.catalogsReordered) {
                             Text(
-                                text = stringResource(R.string.addon_confirm_catalog_reordered),
+                                text = "Se cambió el orden de los catálogos",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = NuvioColors.TextSecondary,
                                 modifier = Modifier
@@ -734,7 +734,7 @@ private fun ConfirmAddonChangesDialog(
 
                         if (pendingChange.disabledCatalogNames.isNotEmpty()) {
                             Text(
-                                text = stringResource(R.string.addon_confirm_catalogs_disabled),
+                                text = "Catálogos desactivados en Inicio:",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = NuvioColors.Error,
                                 modifier = Modifier
@@ -756,7 +756,7 @@ private fun ConfirmAddonChangesDialog(
 
                         if (pendingChange.enabledCatalogNames.isNotEmpty()) {
                             Text(
-                                text = stringResource(R.string.addon_confirm_catalogs_enabled),
+                                text = "Catálogos activados en Inicio:",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = NuvioColors.Success,
                                 modifier = Modifier
@@ -784,7 +784,7 @@ private fun ConfirmAddonChangesDialog(
                             pendingChange.enabledCatalogNames.isEmpty()
                         ) {
                             Text(
-                                text = stringResource(R.string.addon_confirm_no_changes),
+                                text = "No se detectaron cambios visibles",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = NuvioColors.TextSecondary
                             )
@@ -793,13 +793,13 @@ private fun ConfirmAddonChangesDialog(
                 }
 
                 Text(
-                    text = stringResource(R.string.addon_confirm_total_addons, pendingChange.proposedUrls.size),
+                    text = "Total de addons: ${pendingChange.proposedUrls.size}",
                     style = MaterialTheme.typography.bodySmall,
                     color = NuvioColors.TextTertiary,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = stringResource(R.string.addon_confirm_total_catalogs, pendingChange.proposedCatalogOrderKeys.size),
+                    text = "Total de catálogos: ${pendingChange.proposedCatalogOrderKeys.size}",
                     style = MaterialTheme.typography.bodySmall,
                     color = NuvioColors.TextTertiary,
                     modifier = Modifier.fillMaxWidth()
@@ -839,7 +839,7 @@ private fun ConfirmAddonChangesDialog(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = stringResource(R.string.addon_confirm_reject),
+                                    text = "Rechazar",
                                     color = NuvioColors.TextPrimary
                                 )
                             }
@@ -861,7 +861,7 @@ private fun ConfirmAddonChangesDialog(
                             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50))
                         ) {
                             Text(
-                                text = stringResource(R.string.addon_confirm_confirm),
+                                text = "Confirmar",
                                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                                 color = NuvioColors.OnSecondary
                             )
@@ -971,7 +971,7 @@ private fun AddonCardContent(
                         ),
                         shape = ButtonDefaults.shape(RoundedCornerShape(12.dp))
                     ) {
-                        Icon(imageVector = Icons.Default.ArrowUpward, contentDescription = "Move up")
+                        Icon(imageVector = Icons.Default.ArrowUpward, contentDescription = "Subir")
                     }
                     Button(
                         onClick = onMoveDown,
@@ -984,7 +984,7 @@ private fun AddonCardContent(
                         ),
                         shape = ButtonDefaults.shape(RoundedCornerShape(12.dp))
                     ) {
-                        Icon(imageVector = Icons.Default.ArrowDownward, contentDescription = "Move down")
+                        Icon(imageVector = Icons.Default.ArrowDownward, contentDescription = "Bajar")
                     }
                     Button(
                         onClick = onRemove,
@@ -996,7 +996,7 @@ private fun AddonCardContent(
                         ),
                         shape = ButtonDefaults.shape(RoundedCornerShape(12.dp))
                     ) {
-                        Text(text = stringResource(R.string.addon_remove))
+                        Text(text = "Desinstalar")
                     }
                 }
             }
@@ -1020,7 +1020,7 @@ private fun AddonCardContent(
 
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.addon_catalogs_types, addon.catalogs.size, addon.rawTypes.joinToString()),
+            text = "Catálogos: ${addon.catalogs.size} • Tipos: ${addon.rawTypes.joinToString()}",
             style = MaterialTheme.typography.bodySmall,
             color = NuvioColors.TextTertiary
         )

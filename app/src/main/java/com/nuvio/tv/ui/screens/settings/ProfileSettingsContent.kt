@@ -69,8 +69,8 @@ internal fun ProfileSettingsContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SettingsDetailHeader(
-            title = stringResource(R.string.profile_title),
-            subtitle = stringResource(R.string.profile_subtitle)
+            title = "Perfiles",
+            subtitle = "Gestionar perfiles de usuario para esta cuenta."
         )
 
         SettingsGroupCard(modifier = Modifier.fillMaxSize()) {
@@ -190,7 +190,7 @@ private fun ProfileListItem(
                 )
                 if (profile.isPrimary) {
                     Text(
-                        text = stringResource(R.string.profile_primary_label),
+                        text = "Principal",
                         color = NuvioColors.TextSecondary,
                         fontSize = 12.sp
                     )
@@ -201,7 +201,7 @@ private fun ProfileListItem(
                     }
                     if (sharing.isNotEmpty()) {
                         Text(
-                            text = stringResource(R.string.profile_shares_primary, sharing.joinToString(" & ")),
+                            text = "Comparte ${sharing.joinToString(" y ")} del principal",
                             color = NuvioColors.TextSecondary,
                             fontSize = 12.sp
                         )
@@ -210,7 +210,7 @@ private fun ProfileListItem(
             }
 
             Text(
-                text = stringResource(R.string.profile_edit_label),
+                text = "Editar",
                 color = NuvioColors.TextSecondary,
                 fontSize = 14.sp
             )
@@ -262,7 +262,7 @@ private fun AddProfileButton(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.profile_add),
+                    text = "Añadir perfil",
                     color = NuvioColors.TextSecondary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium
@@ -279,11 +279,10 @@ private fun ProfileCreateForm(
     onCreate: (name: String, color: String, useAddons: Boolean, usePlugins: Boolean) -> Unit,
     onCancel: () -> Unit
 ) {
-    var name by remember { mutableStateOf("Profile ${existingProfiles.size + 1}") }
-    val defaultColor = remember(existingProfiles) {
-        val usedColors = existingProfiles.map { it.avatarColorHex }.toSet()
-        PROFILE_AVATAR_COLORS.firstOrNull { it !in usedColors } ?: PROFILE_AVATAR_COLORS.first()
-    }
+    var name by remember { mutableStateOf("Perfil ${existingProfiles.size + 1}") }
+    val usedColors = existingProfiles.map { it.avatarColorHex }.toSet()
+    val defaultColor = PROFILE_AVATAR_COLORS.firstOrNull { it !in usedColors }
+        ?: PROFILE_AVATAR_COLORS.first()
     var selectedColor by remember { mutableStateOf(defaultColor) }
     var usesPrimaryAddons by remember { mutableStateOf(false) }
     var usesPrimaryPlugins by remember { mutableStateOf(false) }
@@ -295,7 +294,7 @@ private fun ProfileCreateForm(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            text = stringResource(R.string.profile_create_title),
+            text = "Crear perfil",
             color = NuvioColors.TextPrimary,
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold
@@ -304,11 +303,11 @@ private fun ProfileCreateForm(
         InputField(
             value = name,
             onValueChange = { if (it.length <= 20) name = it },
-            placeholder = stringResource(R.string.profile_name_placeholder)
+            placeholder = "Nombre del perfil"
         )
 
         Text(
-            text = stringResource(R.string.profile_avatar_color),
+            text = "Color del avatar",
             color = NuvioColors.TextSecondary,
             fontSize = 14.sp
         )
@@ -323,13 +322,13 @@ private fun ProfileCreateForm(
         }
 
         SettingsToggleRow(
-            title = stringResource(R.string.profile_use_primary_addons),
+            title = "Usar addons del perfil principal",
             subtitle = null,
             checked = usesPrimaryAddons,
             onToggle = { usesPrimaryAddons = !usesPrimaryAddons }
         )
         SettingsToggleRow(
-            title = stringResource(R.string.profile_use_primary_plugins),
+            title = "Usar plugins del perfil principal",
             subtitle = null,
             checked = usesPrimaryPlugins,
             onToggle = { usesPrimaryPlugins = !usesPrimaryPlugins }
@@ -339,9 +338,9 @@ private fun ProfileCreateForm(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            ProfileFormButton(text = stringResource(R.string.action_cancel), onClick = onCancel, modifier = Modifier.weight(1f))
+            ProfileFormButton(text = "Cancelar", onClick = onCancel, modifier = Modifier.weight(1f))
             ProfileFormButton(
-                text = if (isCreating) stringResource(R.string.profile_creating) else stringResource(R.string.profile_create_btn),
+                text = if (isCreating) "Creando..." else "Crear",
                 enabled = name.isNotBlank() && !isCreating,
                 onClick = { onCreate(name.trim(), selectedColor, usesPrimaryAddons, usesPrimaryPlugins) },
                 modifier = Modifier.weight(1f)
@@ -369,7 +368,7 @@ private fun ProfileEditForm(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            text = stringResource(R.string.profile_edit_title_id, profile.id),
+            text = "Editar perfil ${profile.id}",
             color = NuvioColors.TextPrimary,
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold
@@ -378,11 +377,11 @@ private fun ProfileEditForm(
         InputField(
             value = name,
             onValueChange = { if (it.length <= 20) name = it },
-            placeholder = stringResource(R.string.profile_name_placeholder)
+            placeholder = "Nombre del perfil"
         )
 
         Text(
-            text = stringResource(R.string.profile_avatar_color),
+            text = "Color del avatar",
             color = NuvioColors.TextSecondary,
             fontSize = 14.sp
         )
@@ -398,13 +397,13 @@ private fun ProfileEditForm(
 
         if (!profile.isPrimary) {
             SettingsToggleRow(
-                title = stringResource(R.string.profile_use_primary_addons),
+                title = "Usar addons del perfil principal",
                 subtitle = null,
                 checked = usesPrimaryAddons,
                 onToggle = { usesPrimaryAddons = !usesPrimaryAddons }
             )
             SettingsToggleRow(
-                title = stringResource(R.string.profile_use_primary_plugins),
+                title = "Usar plugins del perfil principal",
                 subtitle = null,
                 checked = usesPrimaryPlugins,
                 onToggle = { usesPrimaryPlugins = !usesPrimaryPlugins }
@@ -415,9 +414,9 @@ private fun ProfileEditForm(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            ProfileFormButton(text = stringResource(R.string.action_cancel), onClick = onCancel, modifier = Modifier.weight(1f))
+            ProfileFormButton(text = "Cancelar", onClick = onCancel, modifier = Modifier.weight(1f))
             ProfileFormButton(
-                text = stringResource(R.string.action_save),
+                text = "Guardar",
                 onClick = {
                     onSave(
                         profile.copy(
@@ -433,7 +432,7 @@ private fun ProfileEditForm(
             if (onDelete != null) {
                 var confirmDelete by remember { mutableStateOf(false) }
                 ProfileFormButton(
-                    text = if (confirmDelete) stringResource(R.string.profile_confirm) else stringResource(R.string.profile_delete),
+                    text = if (confirmDelete) "Confirmar" else "Eliminar",
                     onClick = {
                         if (confirmDelete) onDelete() else confirmDelete = true
                     },

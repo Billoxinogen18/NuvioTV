@@ -64,7 +64,7 @@ fun AccountSettingsContent(
             is AuthState.Loading -> {
                 item(key = "account_loading") {
                     Text(
-                        text = stringResource(R.string.account_loading),
+                        text = "Cargando...",
                         style = MaterialTheme.typography.bodyMedium,
                         color = NuvioColors.TextSecondary
                     )
@@ -74,7 +74,7 @@ fun AccountSettingsContent(
             is AuthState.SignedOut -> {
                 item(key = "account_signed_out_info") {
                     Text(
-                        text = stringResource(R.string.account_sync_description),
+                        text = "Sincroniza tu biblioteca, progreso, addons y plugins en todos tus dispositivos.",
                         style = MaterialTheme.typography.bodySmall,
                         color = NuvioColors.TextSecondary
                     )
@@ -82,17 +82,15 @@ fun AccountSettingsContent(
                 item(key = "account_sign_in_qr") {
                     SettingsActionButton(
                         icon = Icons.Default.VpnKey,
-                        title = stringResource(R.string.account_signin_qr_title),
-                        subtitle = stringResource(R.string.account_signin_qr_subtitle),
+                        title = "Iniciar sesión con QR",
+                        subtitle = "Escanea un código QR y completa el inicio de sesión en tu teléfono",
                         onClick = onNavigateToAuthQrSignIn
                     )
                 }
             }
 
             is AuthState.FullAccount -> {
-                item(key = "account_status") {
-                    StatusCard(label = stringResource(R.string.account_signed_in_label), value = authState.email)
-                }
+                item { StatusCard(label = "Sesión iniciada", value = authState.email) }
 
                 val overview = uiState.syncOverview
                 if (overview != null) {
@@ -104,6 +102,26 @@ fun AccountSettingsContent(
                 item(key = "account_sign_out") { SignOutSettingsButton(onClick = { viewModel.signOut() }) }
             }
 
+            is AuthState.Anonymous -> {
+                item { StatusCard(label = "Anónimo", value = "Vincula un correo mediante QR") }
+
+                val overview = uiState.syncOverview
+                if (overview != null) {
+                    item { SyncOverviewCard(overview) }
+                } else if (uiState.isSyncOverviewLoading) {
+                    item { SyncOverviewLoadingCard() }
+                }
+
+                item {
+                    SettingsActionButton(
+                        icon = Icons.Default.VpnKey,
+                        title = "Mejorar cuenta con QR",
+                        subtitle = "Escanea un código QR e inicia sesión desde tu teléfono",
+                        onClick = onNavigateToAuthQrSignIn
+                    )
+                }
+                item { SignOutSettingsButton(onClick = { viewModel.signOut() }) }
+            }
         }
     }
 }
@@ -144,9 +162,9 @@ private fun SyncOverviewCard(overview: SyncOverview) {
                 ) {
                     ProfileStatValue(overview.totalAddons, "addons")
                     ProfileStatValue(overview.totalPlugins, "plugins")
-                    ProfileStatValue(overview.totalLibrary, "library")
-                    ProfileStatValue(overview.totalWatchProgress, "progress")
-                    ProfileStatValue(overview.totalWatchedItems, "watched")
+                    ProfileStatValue(overview.totalLibrary, "biblioteca")
+                    ProfileStatValue(overview.totalWatchProgress, "progreso")
+                    ProfileStatValue(overview.totalWatchedItems, "vistos")
                 }
             }
 
@@ -223,9 +241,9 @@ private fun ProfileSyncRow(profile: ProfileSyncStats) {
         ) {
             ProfileStatValue(profile.addons, "addons")
             ProfileStatValue(profile.plugins, "plugins")
-            ProfileStatValue(profile.library, "library")
-            ProfileStatValue(profile.watchProgress, "progress")
-            ProfileStatValue(profile.watchedItems, "watched")
+            ProfileStatValue(profile.library, "biblioteca")
+            ProfileStatValue(profile.watchProgress, "progreso")
+            ProfileStatValue(profile.watchedItems, "vistos")
         }
     }
 }
@@ -260,7 +278,7 @@ private fun SyncOverviewLoadingCard() {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = stringResource(R.string.account_loading_sync),
+            text = "Cargando datos de sincronización...",
             style = MaterialTheme.typography.bodySmall,
             color = NuvioColors.TextSecondary
         )
@@ -387,7 +405,7 @@ private fun SignOutSettingsButton(onClick: () -> Unit) {
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = stringResource(R.string.account_sign_out),
+                text = "Cerrar sesión",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFF44336),
                 fontWeight = FontWeight.Medium

@@ -78,7 +78,7 @@ fun AccountScreen(
     ) {
         item {
             Text(
-                text = stringResource(R.string.account_title),
+                text = "Cuenta",
                 style = MaterialTheme.typography.headlineMedium,
                 color = NuvioColors.TextPrimary,
                 fontWeight = FontWeight.SemiBold
@@ -94,7 +94,7 @@ fun AccountScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = stringResource(R.string.account_loading),
+                            text = "Cargando...",
                             style = MaterialTheme.typography.bodyLarge,
                             color = NuvioColors.TextSecondary
                         )
@@ -105,7 +105,7 @@ fun AccountScreen(
             is AuthState.SignedOut -> {
                 item {
                     Text(
-                        text = stringResource(R.string.account_sign_in_description),
+                        text = "Inicia sesión para sincronizar tu biblioteca, progreso, addons y plugins entre dispositivos. La biblioteca y el progreso solo se sincronizan cuando Trakt no está conectado.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = NuvioColors.TextSecondary
                     )
@@ -113,8 +113,8 @@ fun AccountScreen(
                 item {
                     AccountActionCard(
                         icon = Icons.Default.Person,
-                        title = "Sign In / Create Account",
-                        description = "Use email and password to create or sign into your account.",
+                        title = "Iniciar Sesión / Crear Cuenta",
+                        description = "Usa tu correo y contraseña para acceder o crear una cuenta nueva.",
                         onClick = onNavigateToAuthSignIn
                     )
                 }
@@ -122,14 +122,14 @@ fun AccountScreen(
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.account_sync_code_title),
+                            text = "Código de Sincronización",
                             style = MaterialTheme.typography.titleLarge,
                             color = NuvioColors.TextPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = stringResource(R.string.account_sync_code_description),
+                            text = "Sincroniza tus dispositivos sin necesidad de crear una cuenta.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = NuvioColors.TextSecondary
                         )
@@ -137,16 +137,16 @@ fun AccountScreen(
                     item {
                         AccountActionCard(
                             icon = Icons.Default.VpnKey,
-                            title = "Generate Sync Code",
-                            description = "Create a code on this device so other devices can link to it.",
+                            title = "Generar Código de Sincronización",
+                            description = "Crea un código en este dispositivo para que otros puedan vincularse.",
                             onClick = onNavigateToSyncGenerate
                         )
                     }
                     item {
                         AccountActionCard(
                             icon = Icons.Default.Sync,
-                            title = "Enter Sync Code",
-                            description = "Link this device to another device using a sync code.",
+                            title = "Ingresar Código de Sincronización",
+                            description = "Vincula este dispositivo a otro usando un código de sincronización.",
                             onClick = onNavigateToSyncClaim
                         )
                     }
@@ -156,7 +156,7 @@ fun AccountScreen(
             is AuthState.FullAccount -> {
                 item {
                     AccountInfoCard(
-                        label = "Signed in as",
+                        label = "Sesión iniciada como",
                         value = authState.email
                     )
                 }
@@ -170,8 +170,8 @@ fun AccountScreen(
                     item {
                         AccountActionCard(
                             icon = Icons.Default.VpnKey,
-                            title = "Generate Sync Code",
-                            description = "Create a code so other devices can sync with this account.",
+                            title = "Generar Código de Sincronización",
+                            description = "Crea un código para que otros dispositivos se sincronicen con esta cuenta.",
                             onClick = onNavigateToSyncGenerate
                         )
                     }
@@ -181,6 +181,41 @@ fun AccountScreen(
                 }
             }
 
+            is AuthState.Anonymous -> {
+                item {
+                    AccountInfoCard(
+                        label = "Sesión iniciada de forma anónima",
+                        value = "Usando código para sincronización entre dispositivos"
+                    )
+                }
+                item {
+                    LinkedDevicesSection(
+                        devices = uiState.linkedDevices,
+                        onUnlink = { viewModel.unlinkDevice(it) }
+                    )
+                }
+                if (SHOW_SYNC_CODE_FEATURES) {
+                    item {
+                        AccountActionCard(
+                            icon = Icons.Default.VpnKey,
+                            title = "Generar Código de Sincronización",
+                            description = "Crea un nuevo código para vincular más dispositivos.",
+                            onClick = onNavigateToSyncGenerate
+                        )
+                    }
+                }
+                item {
+                    AccountActionCard(
+                        icon = Icons.Default.Person,
+                        title = "Actualizar a Cuenta Completa",
+                        description = "Crea una cuenta con correo para conservar tus datos permanentemente.",
+                        onClick = onNavigateToAuthSignIn
+                    )
+                }
+                item {
+                    SignOutButton(onClick = { viewModel.signOut() })
+                }
+            }
         }
     }
 }
@@ -275,7 +310,7 @@ private fun LinkedDevicesSection(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = stringResource(R.string.account_linked_devices, devices.size),
+                text = "Dispositivos Vinculados (${devices.size})",
                 style = MaterialTheme.typography.titleMedium,
                 color = NuvioColors.TextPrimary,
                 fontWeight = FontWeight.Medium
@@ -284,7 +319,7 @@ private fun LinkedDevicesSection(
         Spacer(modifier = Modifier.height(8.dp))
         if (devices.isEmpty()) {
             Text(
-                text = stringResource(R.string.account_no_linked_devices),
+                text = "No hay dispositivos vinculados",
                 style = MaterialTheme.typography.bodyMedium,
                 color = NuvioColors.TextTertiary
             )
@@ -302,7 +337,7 @@ private fun LinkedDevicesSection(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = device.deviceName ?: "Unknown Device",
+                        text = device.deviceName ?: "Dispositivo Desconocido",
                         style = MaterialTheme.typography.bodyMedium,
                         color = NuvioColors.TextPrimary,
                         modifier = Modifier.weight(1f)
@@ -319,15 +354,15 @@ private fun LinkedDevicesSection(
                     ) {
                         Icon(
                             imageVector = Icons.Default.LinkOff,
-                            contentDescription = "Unlink",
+                            contentDescription = "Desvincular",
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.account_unlink), style = MaterialTheme.typography.labelSmall)
+                        Text("Desvincular", style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
             }
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
@@ -355,7 +390,7 @@ private fun SignOutButton(onClick: () -> Unit) {
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = stringResource(R.string.account_sign_out),
+                text = "Cerrar Sesión",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )

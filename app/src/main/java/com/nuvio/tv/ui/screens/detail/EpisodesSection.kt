@@ -152,7 +152,7 @@ fun SeasonTabs(
                 scale = CardDefaults.scale(focusedScale = 1.0f)
             ) {
                 Text(
-                    text = if (season == 0) stringResource(R.string.episodes_specials) else stringResource(R.string.episodes_season, season),
+                    text = if (season == 0) "Especiales" else "Temporada $season",
                     style = MaterialTheme.typography.titleMedium,
                     color = when {
                         isFocused -> NuvioColors.OnSecondary
@@ -305,9 +305,9 @@ private fun EpisodeCard(
     val strEpisode = stringResource(R.string.episodes_episode)
     val episodeCode = remember(episode.season, episode.episode) {
         if (episode.season != null && episode.episode != null) {
-            "S${episode.season.toString().padStart(2, '0')}E${episode.episode.toString().padStart(2, '0')}"
+            "T${episode.season.toString().padStart(2, '0')}E${episode.episode.toString().padStart(2, '0')}"
         } else {
-            strEpisode
+            "Episodio"
         }
     }
     val textMeasurer = rememberTextMeasurer()
@@ -537,7 +537,7 @@ private fun EpisodeCard(
                         )
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
-                            contentDescription = stringResource(R.string.episodes_cd_watched),
+                            contentDescription = "Visto",
                             tint = androidx.compose.ui.graphics.Color.White,
                             modifier = Modifier.size(21.dp)
                         )
@@ -631,7 +631,7 @@ private fun EpisodeOptionsDialog(
     NuvioDialog(
         onDismiss = onDismiss,
         title = episode.title,
-        subtitle = stringResource(R.string.episodes_dialog_subtitle)
+        subtitle = "Acciones del episodio"
     ) {
         Button(
             onClick = onToggleWatched,
@@ -644,7 +644,7 @@ private fun EpisodeOptionsDialog(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text(if (isWatched) stringResource(R.string.episodes_mark_unwatched) else stringResource(R.string.episodes_mark_watched))
+            Text(if (isWatched) "Marcar como no visto" else "Marcar como visto")
         }
 
         Button(
@@ -655,7 +655,7 @@ private fun EpisodeOptionsDialog(
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(if (isSeasonFullyWatched) stringResource(R.string.episodes_mark_season_unwatched) else stringResource(R.string.episodes_mark_season_watched))
+            Text(if (isSeasonFullyWatched) "Marcar temporada como no vista" else "Marcar temporada como vista")
         }
 
         if (hasPreviousEpisodes) {
@@ -667,7 +667,7 @@ private fun EpisodeOptionsDialog(
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(stringResource(R.string.episodes_mark_previous_watched))
+                Text("Marcar anteriores de esta temporada como vistos")
             }
         }
 
@@ -679,7 +679,7 @@ private fun EpisodeOptionsDialog(
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(R.string.episodes_play))
+            Text("Reproducir")
         }
     }
 }
@@ -701,8 +701,8 @@ fun SeasonOptionsDialog(
 
     NuvioDialog(
         onDismiss = onDismiss,
-        title = if (season == 0) stringResource(R.string.episodes_specials) else stringResource(R.string.episodes_season, season),
-        subtitle = stringResource(R.string.episodes_season_actions)
+        title = if (season == 0) "Especiales" else "Temporada $season",
+        subtitle = "Acciones de la temporada"
     ) {
         Button(
             onClick = if (isFullyWatched) onMarkSeasonUnwatched else onMarkSeasonWatched,
@@ -714,7 +714,7 @@ fun SeasonOptionsDialog(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text(if (isFullyWatched) stringResource(R.string.episodes_mark_season_unwatched) else stringResource(R.string.episodes_mark_season_watched))
+            Text(if (isFullyWatched) "Marcar temporada como no vista" else "Marcar temporada como vista")
         }
     }
 }

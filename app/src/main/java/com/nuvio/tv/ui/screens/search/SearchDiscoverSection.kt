@@ -88,9 +88,9 @@ internal fun DiscoverSection(
     val availableTypes = remember(uiState.discoverCatalogs) {
         uiState.discoverCatalogs.map { it.type }.distinct()
     }
-    val selectedTypeLabel = formatAddonTypeLabel(uiState.selectedDiscoverType)
-    val selectedCatalogLabel = selectedCatalog?.catalogName ?: stringResource(R.string.discover_select_catalog)
-    val selectedGenreLabel = uiState.selectedDiscoverGenre ?: stringResource(R.string.discover_genre_default)
+    val selectedTypeLabel = uiState.selectedDiscoverType.replaceFirstChar { it.uppercase() }
+    val selectedCatalogLabel = selectedCatalog?.catalogName ?: "Seleccionar"
+    val selectedGenreLabel = uiState.selectedDiscoverGenre ?: "Predeterminado"
 
     Column(
         modifier = modifier
@@ -99,7 +99,7 @@ internal fun DiscoverSection(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = stringResource(R.string.discover_title),
+            text = "Explorar",
             style = MaterialTheme.typography.headlineMedium,
             color = NuvioColors.TextPrimary
         )
@@ -110,7 +110,7 @@ internal fun DiscoverSection(
         ) {
             DiscoverDropdownPicker(
                 modifier = Modifier.weight(1f),
-                title = stringResource(R.string.discover_filter_type),
+                title = "Tipo",
                 value = selectedTypeLabel,
                 expanded = expandedPicker == "type",
                 options = availableTypes.map { type ->
@@ -128,7 +128,7 @@ internal fun DiscoverSection(
 
             DiscoverDropdownPicker(
                 modifier = Modifier.weight(1f),
-                title = stringResource(R.string.discover_filter_catalog),
+                title = "Catálogo",
                 value = selectedCatalogLabel,
                 expanded = expandedPicker == "catalog",
                 options = filteredCatalogs.map { DiscoverOption(it.catalogName, it.key) },
@@ -143,11 +143,11 @@ internal fun DiscoverSection(
 
             DiscoverDropdownPicker(
                 modifier = Modifier.weight(1f),
-                title = stringResource(R.string.discover_filter_genre),
+                title = "Género",
                 value = selectedGenreLabel,
                 expanded = expandedPicker == "genre",
                 options = buildList {
-                    add(DiscoverOption(stringResource(R.string.discover_genre_default), "__default__"))
+                    add(DiscoverOption("Predeterminado", "__default__"))
                     addAll(genres.map { DiscoverOption(it, it) })
                 },
                 onExpandedChange = { shouldExpand ->
@@ -216,16 +216,16 @@ internal fun DiscoverSection(
 
             uiState.discoverInitialized && selectedCatalog == null -> {
                 EmptyScreenState(
-                    title = stringResource(R.string.discover_empty_no_catalog_title),
-                    subtitle = stringResource(R.string.discover_empty_no_catalog_subtitle),
+                    title = "Selecciona un catálogo",
+                    subtitle = "Elige un catálogo para explorar su contenido",
                     icon = Icons.Default.Search
                 )
             }
 
             uiState.discoverInitialized && !uiState.discoverLoading && selectedCatalog != null -> {
                 EmptyScreenState(
-                    title = stringResource(R.string.discover_empty_no_content_title),
-                    subtitle = stringResource(R.string.discover_empty_no_content_subtitle),
+                    title = "No se encontró contenido",
+                    subtitle = "Intenta con un género o catálogo distinto",
                     icon = Icons.Default.Search
                 )
             }
@@ -301,7 +301,7 @@ private fun DiscoverDropdownPicker(
                     )
                     Icon(
                         imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                        contentDescription = if (expanded) "Contraer $title" else "Expandir $title",
                         modifier = Modifier.size(20.dp),
                         tint = if (isFocused) NuvioColors.FocusRing else NuvioColors.TextSecondary
                     )
@@ -511,9 +511,9 @@ private fun DiscoverActionCard(
 ) {
     val cardShape = RoundedCornerShape(posterCardStyle.cornerRadius)
     val title = when (actionType) {
-        DiscoverGridAction.ShowMore -> stringResource(R.string.discover_load_more)
-        DiscoverGridAction.LoadMore -> stringResource(R.string.discover_load_more)
-        DiscoverGridAction.Loading -> stringResource(R.string.discover_loading)
+        DiscoverGridAction.ShowMore -> "Cargar más"
+        DiscoverGridAction.LoadMore -> "Cargar más"
+        DiscoverGridAction.Loading -> "Cargando..."
         DiscoverGridAction.None -> ""
     }
 

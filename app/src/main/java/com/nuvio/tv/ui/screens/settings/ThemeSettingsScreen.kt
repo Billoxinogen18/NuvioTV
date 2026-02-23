@@ -68,8 +68,8 @@ fun ThemeSettingsScreen(
     BackHandler { onBackPress() }
 
     SettingsStandaloneScaffold(
-        title = stringResource(R.string.appearance_title),
-        subtitle = stringResource(R.string.appearance_subtitle)
+        title = "Apariencia",
+        subtitle = "Elige tu tema de color"
     ) {
         ThemeSettingsContent(viewModel = viewModel)
     }
@@ -117,8 +117,8 @@ fun ThemeSettingsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SettingsDetailHeader(
-            title = stringResource(R.string.appearance_title),
-            subtitle = stringResource(R.string.appearance_subtitle)
+            title = "Apariencia",
+            subtitle = "Elige tu tema de color"
         )
 
         SettingsGroupCard(
@@ -259,8 +259,8 @@ private fun ThemeCard(
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = stringResource(R.string.cd_selected),
-                        tint = palette.onSecondary,
+                        contentDescription = "Seleccionado",
+                        tint = Color.White,
                         modifier = Modifier.size(28.dp)
                     )
                 }

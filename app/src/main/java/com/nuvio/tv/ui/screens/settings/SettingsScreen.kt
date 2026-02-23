@@ -175,7 +175,81 @@ fun SettingsScreen(
     onNavigateToAuthQrSignIn: () -> Unit = {},
     profileViewModel: ProfileSettingsViewModel = hiltViewModel()
 ) {
-    val isPrimaryProfileActive by profileViewModel.isPrimaryProfileActive.collectAsStateWithLifecycle()
+    val isPrimaryProfileActive by profileViewModel.isPrimaryProfileActive.collectAsState()
+    val sectionSpecs = remember {
+        listOf(
+            SettingsSectionSpec(
+                category = SettingsCategory.ACCOUNT,
+                title = "Cuenta",
+                icon = Icons.Default.Person,
+                subtitle = "Estado de cuenta y sincronización.",
+                destination = SettingsSectionDestination.Inline
+            ),
+            SettingsSectionSpec(
+                category = SettingsCategory.PROFILES,
+                title = "Perfiles",
+                icon = Icons.Default.People,
+                subtitle = "Gestionar perfiles de usuario.",
+                destination = SettingsSectionDestination.Inline
+            ),
+            SettingsSectionSpec(
+                category = SettingsCategory.APPEARANCE,
+                title = "Apariencia",
+                icon = Icons.Default.Palette,
+                subtitle = "Ajustes de tema y color.",
+                destination = SettingsSectionDestination.Inline
+            ),
+            SettingsSectionSpec(
+                category = SettingsCategory.LAYOUT,
+                title = "Diseño",
+                icon = Icons.Default.GridView,
+                subtitle = "Estructura de Inicio y estilos de póster.",
+                destination = SettingsSectionDestination.Inline
+            ),
+            SettingsSectionSpec(
+                category = SettingsCategory.PLUGINS,
+                title = "Plugins",
+                icon = Icons.Default.Build,
+                subtitle = "Repositorios y proveedores.",
+                destination = SettingsSectionDestination.Inline
+            ),
+            SettingsSectionSpec(
+                category = SettingsCategory.INTEGRATION,
+                title = "Integración",
+                icon = Icons.Default.Link,
+                subtitle = "Controles de TMDB y MDBList.",
+                destination = SettingsSectionDestination.Inline
+            ),
+            SettingsSectionSpec(
+                category = SettingsCategory.PLAYBACK,
+                title = "Reproducción",
+                icon = Icons.Default.Settings,
+                subtitle = "Reproductor, subtítulos y auto-reproducción.",
+                destination = SettingsSectionDestination.Inline
+            ),
+            SettingsSectionSpec(
+                category = SettingsCategory.TRAKT,
+                title = "Trakt",
+                rawIconRes = R.raw.trakt_tv_glyph,
+                subtitle = "Abrir pantalla de conexión de Trakt.",
+                destination = SettingsSectionDestination.External
+            ),
+            SettingsSectionSpec(
+                category = SettingsCategory.ABOUT,
+                title = "Acerca de",
+                icon = Icons.Default.Info,
+                subtitle = "Versión y políticas.",
+                destination = SettingsSectionDestination.Inline
+            ),
+            SettingsSectionSpec(
+                category = SettingsCategory.DEBUG,
+                title = "Depuración",
+                icon = Icons.Default.BugReport,
+                subtitle = "Herramientas de desarrollo.",
+                destination = SettingsSectionDestination.Inline
+            )
+        )
+    }
 
     val allSectionSpecs = rememberSettingsSectionSpecs()
     val visibleSections = remember(isPrimaryProfileActive, allSectionSpecs) {
@@ -405,8 +479,8 @@ private fun PluginsSettingsContent() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SettingsDetailHeader(
-            title = stringResource(R.string.settings_plugins),
-            subtitle = stringResource(R.string.settings_plugins_section_subtitle)
+            title = "Plugins",
+            subtitle = "Gestiona repositorios, proveedores y estados de plugins."
         )
         SettingsGroupCard(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -437,8 +511,8 @@ private fun AccountSettingsInline(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SettingsDetailHeader(
-            title = stringResource(R.string.settings_account),
-            subtitle = stringResource(R.string.settings_account_section_subtitle)
+            title = "Cuenta",
+            subtitle = "Estado de cuenta y sincronización."
         )
         SettingsGroupCard(modifier = Modifier.fillMaxSize()) {
             com.nuvio.tv.ui.screens.account.AccountSettingsContent(
@@ -482,8 +556,8 @@ private fun IntegrationSettingsContent(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 SettingsDetailHeader(
-                    title = stringResource(R.string.settings_integrations_section),
-                    subtitle = stringResource(R.string.settings_integrations_section_subtitle)
+                    title = "Integraciones",
+                    subtitle = "Elige los ajustes de TMDB o MDBList"
                 )
 
                 SettingsGroupCard(
@@ -497,7 +571,7 @@ private fun IntegrationSettingsContent(
                         item(key = "integration_hub_tmdb") {
                             SettingsActionRow(
                                 title = "TMDB",
-                                subtitle = stringResource(R.string.settings_tmdb_subtitle),
+                                subtitle = "Controles de enriquecimiento de metadatos",
                                 onClick = { onSelectSection(IntegrationSettingsSection.Tmdb) },
                                 modifier = Modifier.focusRequester(hubEntryFocusRequester)
                             )
@@ -505,7 +579,7 @@ private fun IntegrationSettingsContent(
                         item(key = "integration_hub_mdblist") {
                             SettingsActionRow(
                                 title = "MDBList",
-                                subtitle = stringResource(R.string.settings_mdblist_subtitle),
+                                subtitle = "Proveedores externos de calificaciones",
                                 onClick = { onSelectSection(IntegrationSettingsSection.MdbList) }
                             )
                         }

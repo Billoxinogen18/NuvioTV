@@ -80,7 +80,7 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_header") {
         Spacer(modifier = androidx.compose.ui.Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.sub_section),
+            text = "Subtítulos",
             style = MaterialTheme.typography.titleMedium,
             color = NuvioColors.TextSecondary,
             modifier = androidx.compose.ui.Modifier.padding(vertical = 8.dp)
@@ -89,16 +89,16 @@ internal fun LazyListScope.subtitleSettingsItems(
 
     item(key = "subtitle_preferred_language") {
         val languageName = if (playerSettings.subtitleStyle.preferredLanguage == "none") {
-            stringResource(R.string.action_none)
+            "Ninguno"
         } else {
             AVAILABLE_SUBTITLE_LANGUAGES.find {
                 it.code == playerSettings.subtitleStyle.preferredLanguage
-            }?.name ?: "English"
+            }?.name ?: "Inglés"
         }
 
         NavigationSettingsItem(
             icon = Icons.Default.Language,
-            title = stringResource(R.string.sub_preferred_lang),
+            title = "Idioma preferido",
             subtitle = languageName,
             onClick = onShowLanguageDialog,
             onFocused = onItemFocused,
@@ -109,11 +109,11 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_secondary_language") {
         val secondaryLanguageName = playerSettings.subtitleStyle.secondaryPreferredLanguage?.let { code ->
             AVAILABLE_SUBTITLE_LANGUAGES.find { it.code == code }?.name
-        } ?: stringResource(R.string.sub_not_set)
+        } ?: "No configurado"
 
         NavigationSettingsItem(
             icon = Icons.Default.Language,
-            title = stringResource(R.string.sub_secondary_lang),
+            title = "Idioma secundario preferido",
             subtitle = secondaryLanguageName,
             onClick = onShowSecondaryLanguageDialog,
             onFocused = onItemFocused,
@@ -124,7 +124,7 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_organization") {
         NavigationSettingsItem(
             icon = Icons.Default.Subtitles,
-            title = stringResource(R.string.sub_organization),
+            title = "Organización de subtítulos",
             subtitle = subtitleOrganizationModeLabel(playerSettings.subtitleOrganizationMode),
             onClick = onShowSubtitleOrganizationDialog,
             onFocused = onItemFocused,
@@ -135,7 +135,7 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_size") {
         SliderSettingsItem(
             icon = Icons.Default.FormatSize,
-            title = stringResource(R.string.sub_size),
+            title = "Tamaño",
             value = playerSettings.subtitleStyle.size,
             valueText = "${playerSettings.subtitleStyle.size}%",
             minValue = 50,
@@ -150,7 +150,7 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_vertical_offset") {
         SliderSettingsItem(
             icon = Icons.Default.VerticalAlignBottom,
-            title = stringResource(R.string.sub_vertical_offset),
+            title = "Desplazamiento vertical",
             value = playerSettings.subtitleStyle.verticalOffset,
             valueText = "${playerSettings.subtitleStyle.verticalOffset}%",
             minValue = -20,
@@ -165,8 +165,8 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_bold") {
         ToggleSettingsItem(
             icon = Icons.Default.FormatBold,
-            title = stringResource(R.string.sub_bold),
-            subtitle = stringResource(R.string.sub_bold_sub),
+            title = "Negrita",
+            subtitle = "Usar fuente en negrita para los subtítulos",
             isChecked = playerSettings.subtitleStyle.bold,
             onCheckedChange = onSetSubtitleBold,
             onFocused = onItemFocused,
@@ -177,7 +177,7 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_text_color") {
         ColorSettingsItem(
             icon = Icons.Default.Palette,
-            title = stringResource(R.string.sub_text_color),
+            title = "Color del texto",
             currentColor = Color(playerSettings.subtitleStyle.textColor),
             onClick = onShowTextColorDialog,
             onFocused = onItemFocused,
@@ -188,7 +188,7 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_background_color") {
         ColorSettingsItem(
             icon = Icons.Default.Palette,
-            title = stringResource(R.string.sub_bg_color),
+            title = "Color de fondo",
             currentColor = Color(playerSettings.subtitleStyle.backgroundColor),
             showTransparent = playerSettings.subtitleStyle.backgroundColor == Color.Transparent.toArgb(),
             onClick = onShowBackgroundColorDialog,
@@ -200,8 +200,8 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_outline_toggle") {
         ToggleSettingsItem(
             icon = Icons.Default.ClosedCaption,
-            title = stringResource(R.string.sub_outline),
-            subtitle = stringResource(R.string.sub_outline_sub),
+            title = "Contorno",
+            subtitle = "Añadir contorno alrededor del texto de los subtítulos para mayor visibilidad",
             isChecked = playerSettings.subtitleStyle.outlineEnabled,
             onCheckedChange = onSetSubtitleOutlineEnabled,
             onFocused = onItemFocused,
@@ -213,7 +213,7 @@ internal fun LazyListScope.subtitleSettingsItems(
         item(key = "subtitle_outline_color") {
             ColorSettingsItem(
                 icon = Icons.Default.Palette,
-                title = stringResource(R.string.sub_outline_color),
+                title = "Color del contorno",
                 currentColor = Color(playerSettings.subtitleStyle.outlineColor),
                 onClick = onShowOutlineColorDialog,
                 onFocused = onItemFocused,
@@ -225,7 +225,7 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_advanced_header") {
         Spacer(modifier = androidx.compose.ui.Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.sub_advanced_section),
+            text = "Renderizado avanzado de subtítulos",
             style = MaterialTheme.typography.titleMedium,
             color = NuvioColors.TextSecondary,
             modifier = androidx.compose.ui.Modifier.padding(vertical = 8.dp)
@@ -235,8 +235,8 @@ internal fun LazyListScope.subtitleSettingsItems(
     item(key = "subtitle_libass_disabled") {
         ToggleSettingsItem(
             icon = Icons.Default.Subtitles,
-            title = stringResource(R.string.sub_libass),
-            subtitle = stringResource(R.string.sub_libass_sub),
+            title = "Usar libass para subtítulos ASS/SSA",
+            subtitle = "Desactivado temporalmente por mantenimiento",
             isChecked = false,
             onCheckedChange = {},
             onFocused = onItemFocused,
@@ -247,7 +247,7 @@ internal fun LazyListScope.subtitleSettingsItems(
     if (false) { // Libass temporarily disabled for maintenance
         item(key = "subtitle_libass_render_header") {
             Text(
-                text = stringResource(R.string.sub_libass_mode),
+                text = "Modo de renderizado de Libass",
                 style = MaterialTheme.typography.titleMedium,
                 color = NuvioColors.TextSecondary,
                 modifier = androidx.compose.ui.Modifier.padding(vertical = 8.dp)
@@ -256,8 +256,8 @@ internal fun LazyListScope.subtitleSettingsItems(
 
         item(key = "subtitle_libass_overlay_gl") {
             RenderTypeSettingsItem(
-                title = stringResource(R.string.sub_mode_overlay_gl),
-                subtitle = stringResource(R.string.sub_mode_overlay_gl_sub),
+                title = "Overlay OpenGL (Recomendado)",
+                subtitle = "Mejor calidad con soporte HDR. Renderiza los subtítulos en un hilo separado.",
                 isSelected = playerSettings.libassRenderType == LibassRenderType.OVERLAY_OPEN_GL,
                 onClick = { onSetLibassRenderType(LibassRenderType.OVERLAY_OPEN_GL) },
                 onFocused = onItemFocused
@@ -266,8 +266,8 @@ internal fun LazyListScope.subtitleSettingsItems(
 
         item(key = "subtitle_libass_overlay_canvas") {
             RenderTypeSettingsItem(
-                title = stringResource(R.string.sub_mode_overlay_canvas),
-                subtitle = "HDR support with canvas rendering. May block UI thread.",
+                title = "Overlay Canvas",
+                subtitle = "Soporte HDR con renderizado canvas. Puede bloquear la interfaz.",
                 isSelected = playerSettings.libassRenderType == LibassRenderType.OVERLAY_CANVAS,
                 onClick = { onSetLibassRenderType(LibassRenderType.OVERLAY_CANVAS) },
                 onFocused = onItemFocused
@@ -276,8 +276,8 @@ internal fun LazyListScope.subtitleSettingsItems(
 
         item(key = "subtitle_libass_effects_gl") {
             RenderTypeSettingsItem(
-                title = stringResource(R.string.sub_mode_effects_gl),
-                subtitle = stringResource(R.string.sub_mode_effects_gl_sub),
+                title = "Effects OpenGL",
+                subtitle = "Soporte de animaciones usando efectos de Media3. Más rápido que Canvas.",
                 isSelected = playerSettings.libassRenderType == LibassRenderType.EFFECTS_OPEN_GL,
                 onClick = { onSetLibassRenderType(LibassRenderType.EFFECTS_OPEN_GL) },
                 onFocused = onItemFocused
@@ -286,8 +286,8 @@ internal fun LazyListScope.subtitleSettingsItems(
 
         item(key = "subtitle_libass_effects_canvas") {
             RenderTypeSettingsItem(
-                title = stringResource(R.string.sub_mode_effects_canvas),
-                subtitle = stringResource(R.string.sub_mode_effects_canvas_sub),
+                title = "Effects Canvas",
+                subtitle = "Soporte de animaciones usando efectos de Media3 con renderizado canvas.",
                 isSelected = playerSettings.libassRenderType == LibassRenderType.EFFECTS_CANVAS,
                 onClick = { onSetLibassRenderType(LibassRenderType.EFFECTS_CANVAS) },
                 onFocused = onItemFocused
@@ -296,8 +296,8 @@ internal fun LazyListScope.subtitleSettingsItems(
 
         item(key = "subtitle_libass_cues") {
             RenderTypeSettingsItem(
-                title = stringResource(R.string.sub_mode_standard),
-                subtitle = stringResource(R.string.sub_mode_standard_sub),
+                title = "Cues Estándar",
+                subtitle = "Renderizado básico de subtítulos sin soporte de animaciones. Mayor compatibilidad.",
                 isSelected = playerSettings.libassRenderType == LibassRenderType.CUES,
                 onClick = { onSetLibassRenderType(LibassRenderType.CUES) },
                 onFocused = onItemFocused
@@ -330,7 +330,7 @@ internal fun SubtitleSettingsDialogs(
 ) {
     if (showLanguageDialog) {
         LanguageSelectionDialog(
-            title = stringResource(R.string.sub_preferred_lang),
+            title = "Idioma preferido",
             selectedLanguage = if (playerSettings.subtitleStyle.preferredLanguage == "none") null else playerSettings.subtitleStyle.preferredLanguage,
             showNoneOption = true,
             onLanguageSelected = {
@@ -343,7 +343,7 @@ internal fun SubtitleSettingsDialogs(
 
     if (showSecondaryLanguageDialog) {
         LanguageSelectionDialog(
-            title = stringResource(R.string.sub_secondary_lang),
+            title = "Idioma secundario preferido",
             selectedLanguage = playerSettings.subtitleStyle.secondaryPreferredLanguage,
             showNoneOption = true,
             onLanguageSelected = {
@@ -367,7 +367,7 @@ internal fun SubtitleSettingsDialogs(
 
     if (showTextColorDialog) {
         ColorSelectionDialog(
-            title = stringResource(R.string.sub_text_color),
+            title = "Color del texto",
             colors = subtitleColors,
             selectedColor = Color(playerSettings.subtitleStyle.textColor),
             onColorSelected = {
@@ -380,7 +380,7 @@ internal fun SubtitleSettingsDialogs(
 
     if (showBackgroundColorDialog) {
         ColorSelectionDialog(
-            title = stringResource(R.string.sub_bg_color),
+            title = "Color de fondo",
             colors = subtitleBackgroundColors,
             selectedColor = Color(playerSettings.subtitleStyle.backgroundColor),
             showTransparentOption = true,
@@ -394,7 +394,7 @@ internal fun SubtitleSettingsDialogs(
 
     if (showOutlineColorDialog) {
         ColorSelectionDialog(
-            title = stringResource(R.string.sub_outline_color),
+            title = "Color del contorno",
             colors = subtitleOutlineColors,
             selectedColor = Color(playerSettings.subtitleStyle.outlineColor),
             onColorSelected = {
@@ -409,9 +409,9 @@ internal fun SubtitleSettingsDialogs(
 @Composable
 private fun subtitleOrganizationModeLabel(mode: SubtitleOrganizationMode): String {
     return when (mode) {
-        SubtitleOrganizationMode.NONE -> stringResource(R.string.sub_org_none)
-        SubtitleOrganizationMode.BY_LANGUAGE -> stringResource(R.string.sub_org_by_lang)
-        SubtitleOrganizationMode.BY_ADDON -> stringResource(R.string.sub_org_by_addon)
+        SubtitleOrganizationMode.NONE -> "Ninguna (orden por defecto)"
+        SubtitleOrganizationMode.BY_LANGUAGE -> "Por idioma"
+        SubtitleOrganizationMode.BY_ADDON -> "Por addon"
     }
 }
 
@@ -422,9 +422,9 @@ private fun SubtitleOrganizationModeDialog(
     onDismiss: () -> Unit
 ) {
     val options = listOf(
-        Triple(SubtitleOrganizationMode.NONE, stringResource(R.string.sub_org_none), stringResource(R.string.sub_org_none_desc)),
-        Triple(SubtitleOrganizationMode.BY_LANGUAGE, stringResource(R.string.sub_org_by_lang), stringResource(R.string.sub_org_by_lang_desc)),
-        Triple(SubtitleOrganizationMode.BY_ADDON, stringResource(R.string.sub_org_by_addon), stringResource(R.string.sub_org_by_addon_desc))
+        Triple(SubtitleOrganizationMode.NONE, "Ninguna", "Mostrar subtítulos en el orden predeterminado de los addons."),
+        Triple(SubtitleOrganizationMode.BY_LANGUAGE, "Por idioma", "Agrupar los subtítulos por idioma."),
+        Triple(SubtitleOrganizationMode.BY_ADDON, "Por addon", "Agrupar los subtítulos por el addon de origen.")
     )
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -439,7 +439,7 @@ private fun SubtitleOrganizationModeDialog(
                     .padding(24.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.sub_organization),
+                    text = "Organización de subtítulos",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary
                 )

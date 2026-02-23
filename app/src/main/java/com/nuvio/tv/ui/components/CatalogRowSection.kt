@@ -68,7 +68,7 @@ fun CatalogRowSection(
     focusedPosterBackdropTrailerMuted: Boolean = true,
     trailerPreviewUrls: Map<String, String> = emptyMap(),
     onRequestTrailerPreview: (MetaPreview) -> Unit = {},
-    onItemFocus: (MetaPreview) -> Unit = {},
+    onFocus: (MetaPreview) -> Unit = {},
     modifier: Modifier = Modifier,
     enableRowFocusRestorer: Boolean = true,
     initialScrollIndex: Int = 0,
@@ -87,6 +87,7 @@ fun CatalogRowSection(
     val itemFocusRequestersById = remember { mutableMapOf<String, FocusRequester>() }
     var lastRequestedFocusItemId by remember { mutableStateOf<String?>(null) }
     var lastFocusedItemIndex by remember { mutableIntStateOf(-1) }
+    
     LaunchedEffect(catalogRow.items) {
         val validIds = catalogRow.items.mapTo(mutableSetOf()) { it.id }
         itemFocusRequestersById.keys.retainAll(validIds)
@@ -144,7 +145,7 @@ fun CatalogRowSection(
                 )
                 if (showAddonName) {
                     Text(
-                        text = stringResource(R.string.catalog_from_addon, catalogRow.addonName),
+                        text = "de ${catalogRow.addonName}",
                         style = MaterialTheme.typography.labelMedium,
                         color = NuvioColors.TextTertiary
                     )
@@ -193,11 +194,16 @@ fun CatalogRowSection(
                     focusedPosterBackdropTrailerMuted = focusedPosterBackdropTrailerMuted,
                     trailerPreviewUrl = trailerPreviewUrls[item.id],
                     onRequestTrailerPreview = onRequestTrailerPreview,
-                    onFocus = { focusedItem ->
-                        currentOnItemFocus(focusedItem)
-                        if (lastFocusedItemIndex != index) {
-                            lastFocusedItemIndex = index
-                            currentOnItemFocused(index)
+                    onFocus = onFocus,
+                    onClick = { onItemClick(item.id, item.apiType, catalogRow.addonBaseUrl) },
+                    modifier = Modifier
+                        .onFocusChanged { focusState ->
+                            if (focusState.isFocused) {
+                                if (lastFocusedItemIndex != index) {
+                                    lastFocusedItemIndex = index
+                                    currentOnItemFocused(index)
+                                }
+                            }
                         }
                     },
                     onClick = { onItemClick(item.id, item.apiType, catalogRow.addonBaseUrl) },
@@ -237,13 +243,13 @@ fun CatalogRowSection(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = stringResource(R.string.action_see_all),
+                                    contentDescription = "Ver todo",
                                     modifier = Modifier.size(32.dp),
                                     tint = NuvioColors.TextSecondary
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = stringResource(R.string.action_see_all),
+                                    text = "Ver todo",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = NuvioColors.TextSecondary
                                 )

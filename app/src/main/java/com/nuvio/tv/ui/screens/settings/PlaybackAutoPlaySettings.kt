@@ -87,8 +87,8 @@ internal fun LazyListScope.autoPlaySettingsItems(
     item(key = "autoplay_reuse_last_link") {
         ToggleSettingsItem(
             icon = Icons.Default.History,
-            title = stringResource(R.string.autoplay_reuse_last_link),
-            subtitle = stringResource(R.string.autoplay_reuse_last_link_sub),
+            title = "Reutilizar último enlace",
+            subtitle = "Reproducir automáticamente el último enlace funcional de esta película/episodio si el caché es válido",
             isChecked = playerSettings.streamReuseLastLinkEnabled,
             onCheckedChange = onSetReuseLastLinkEnabled,
             onFocused = onItemFocused
@@ -99,7 +99,7 @@ internal fun LazyListScope.autoPlaySettingsItems(
         item(key = "autoplay_reuse_cache_duration") {
             NavigationSettingsItem(
                 icon = Icons.Default.Tune,
-                title = stringResource(R.string.autoplay_last_link_cache),
+                title = "Duración de caché del último enlace",
                 subtitle = formatReuseCacheDuration(playerSettings.streamReuseLastLinkCacheHours),
                 onClick = onShowReuseLastLinkCacheDialog,
                 onFocused = onItemFocused
@@ -109,13 +109,13 @@ internal fun LazyListScope.autoPlaySettingsItems(
 
     item(key = "autoplay_mode") {
         val modeLabel = when (playerSettings.streamAutoPlayMode) {
-            StreamAutoPlayMode.MANUAL -> stringResource(R.string.autoplay_mode_manual)
-            StreamAutoPlayMode.FIRST_STREAM -> stringResource(R.string.autoplay_mode_first)
-            StreamAutoPlayMode.REGEX_MATCH -> stringResource(R.string.autoplay_mode_regex)
+            StreamAutoPlayMode.MANUAL -> "Manual (elegir enlace)"
+            StreamAutoPlayMode.FIRST_STREAM -> "Reproducir primera fuente automáticamente"
+            StreamAutoPlayMode.REGEX_MATCH -> "Reproducir coincidencia de regex automáticamente"
         }
         NavigationSettingsItem(
             icon = Icons.Default.PlayArrow,
-            title = stringResource(R.string.autoplay_stream_selection),
+            title = "Selección automática de fuente",
             subtitle = modeLabel,
             onClick = onShowModeDialog,
             onFocused = onItemFocused
@@ -126,8 +126,8 @@ internal fun LazyListScope.autoPlaySettingsItems(
         item(key = "autoplay_next_episode") {
             ToggleSettingsItem(
                 icon = Icons.Default.SkipNext,
-                title = stringResource(R.string.autoplay_next_episode),
-                subtitle = stringResource(R.string.autoplay_next_episode_sub),
+                title = "Reproducir siguiente episodio automáticamente",
+                subtitle = "Iniciar el siguiente episodio automáticamente cuando aparezca el aviso.",
                 isChecked = playerSettings.streamAutoPlayNextEpisodeEnabled,
                 onCheckedChange = onSetStreamAutoPlayNextEpisodeEnabled,
                 onFocused = onItemFocused
@@ -150,12 +150,12 @@ internal fun LazyListScope.autoPlaySettingsItems(
 
     item(key = "autoplay_threshold_mode") {
         val thresholdModeSubtitle = when (playerSettings.nextEpisodeThresholdMode) {
-            NextEpisodeThresholdMode.PERCENTAGE -> stringResource(R.string.autoplay_threshold_pct)
-            NextEpisodeThresholdMode.MINUTES_BEFORE_END -> stringResource(R.string.autoplay_threshold_min)
+            NextEpisodeThresholdMode.PERCENTAGE -> "Porcentaje"
+            NextEpisodeThresholdMode.MINUTES_BEFORE_END -> "Minutos antes del final"
         }
         NavigationSettingsItem(
             icon = Icons.Default.Tune,
-            title = stringResource(R.string.autoplay_threshold_mode),
+            title = "Modo de umbral para siguiente episodio",
             subtitle = thresholdModeSubtitle,
             onClick = onShowNextEpisodeThresholdModeDialog,
             onFocused = onItemFocused
@@ -167,8 +167,8 @@ internal fun LazyListScope.autoPlaySettingsItems(
             NextEpisodeThresholdMode.PERCENTAGE -> {
                 SliderSettingsItem(
                     icon = Icons.Default.Tune,
-                    title = stringResource(R.string.autoplay_threshold_pct_title),
-                    subtitle = stringResource(R.string.autoplay_threshold_pct_sub),
+                    title = "Porcentaje de umbral",
+                    subtitle = "Alternativa cuando no hay marca de tiempo de cierre.",
                     value = (playerSettings.nextEpisodeThresholdPercent * 2f).roundToInt(),
                     valueText = "${formatHalfStepValue(playerSettings.nextEpisodeThresholdPercent)}%",
                     minValue = 194,
@@ -181,8 +181,8 @@ internal fun LazyListScope.autoPlaySettingsItems(
             NextEpisodeThresholdMode.MINUTES_BEFORE_END -> {
                 SliderSettingsItem(
                     icon = Icons.Default.Tune,
-                    title = stringResource(R.string.autoplay_threshold_min_title),
-                    subtitle = stringResource(R.string.autoplay_threshold_pct_sub),
+                    title = "Minutos de umbral",
+                    subtitle = "Alternativa cuando no hay marca de tiempo de cierre.",
                     value = (playerSettings.nextEpisodeThresholdMinutesBeforeEnd * 2f).roundToInt(),
                     valueText = "${formatHalfStepValue(playerSettings.nextEpisodeThresholdMinutesBeforeEnd)} min",
                     minValue = 2,
@@ -199,13 +199,13 @@ internal fun LazyListScope.autoPlaySettingsItems(
 
         item(key = "autoplay_source_scope") {
             val sourceLabel = when (playerSettings.streamAutoPlaySource) {
-                StreamAutoPlaySource.ALL_SOURCES -> stringResource(R.string.autoplay_scope_all)
-                StreamAutoPlaySource.INSTALLED_ADDONS_ONLY -> stringResource(R.string.autoplay_scope_addons)
-                StreamAutoPlaySource.ENABLED_PLUGINS_ONLY -> stringResource(R.string.autoplay_scope_plugins)
+                StreamAutoPlaySource.ALL_SOURCES -> "Todas las fuentes"
+                StreamAutoPlaySource.INSTALLED_ADDONS_ONLY -> "Solo addons instalados"
+                StreamAutoPlaySource.ENABLED_PLUGINS_ONLY -> "Solo plugins habilitados"
             }
             NavigationSettingsItem(
                 icon = Icons.Default.Tune,
-                title = stringResource(R.string.autoplay_scope),
+                title = "Fuentes para reproducción automática",
                 subtitle = sourceLabel,
                 onClick = onShowSourceDialog,
                 onFocused = onItemFocused
@@ -215,13 +215,13 @@ internal fun LazyListScope.autoPlaySettingsItems(
         if (playerSettings.streamAutoPlaySource != StreamAutoPlaySource.ENABLED_PLUGINS_ONLY) {
             item(key = "autoplay_allowed_addons") {
                 val addonSubtitle = if (playerSettings.streamAutoPlaySelectedAddons.isEmpty()) {
-                    stringResource(R.string.autoplay_all_addons)
+                    "Todos los addons instalados"
                 } else {
-                    "${playerSettings.streamAutoPlaySelectedAddons.size} selected"
+                    "${playerSettings.streamAutoPlaySelectedAddons.size} seleccionados"
                 }
                 NavigationSettingsItem(
                     icon = Icons.Default.Language,
-                    title = stringResource(R.string.autoplay_allowed_addons),
+                    title = "Addons permitidos",
                     subtitle = addonSubtitle,
                     onClick = onShowAddonSelectionDialog,
                     onFocused = onItemFocused
@@ -232,13 +232,13 @@ internal fun LazyListScope.autoPlaySettingsItems(
         if (playerSettings.streamAutoPlaySource != StreamAutoPlaySource.INSTALLED_ADDONS_ONLY) {
             item(key = "autoplay_allowed_plugins") {
                 val pluginSubtitle = if (playerSettings.streamAutoPlaySelectedPlugins.isEmpty()) {
-                    stringResource(R.string.autoplay_all_plugins)
+                    "Todos los plugins habilitados"
                 } else {
-                    "${playerSettings.streamAutoPlaySelectedPlugins.size} selected"
+                    "${playerSettings.streamAutoPlaySelectedPlugins.size} seleccionados"
                 }
                 NavigationSettingsItem(
                     icon = Icons.Default.Extension,
-                    title = stringResource(R.string.autoplay_allowed_plugins),
+                    title = "Plugins permitidos",
                     subtitle = pluginSubtitle,
                     onClick = onShowPluginSelectionDialog,
                     onFocused = onItemFocused
@@ -251,11 +251,11 @@ internal fun LazyListScope.autoPlaySettingsItems(
         item(key = "autoplay_regex_pattern") {
             val strRegexPlaceholder = stringResource(R.string.autoplay_regex_placeholder)
             val regexSubtitle = playerSettings.streamAutoPlayRegex.ifBlank {
-                strRegexPlaceholder
+                "Sin patrón establecido. Ejemplo: 4K|2160p|Remux"
             }
             NavigationSettingsItem(
                 icon = Icons.Default.Tune,
-                title = stringResource(R.string.autoplay_regex_title),
+                title = "Patrón Regex",
                 subtitle = regexSubtitle,
                 onClick = onShowRegexDialog,
                 onFocused = onItemFocused
@@ -345,8 +345,8 @@ internal fun AutoPlaySettingsDialogs(
 
     if (showAddonSelectionDialog) {
         StreamAutoPlayProviderSelectionDialog(
-            title = stringResource(R.string.autoplay_allowed_addons),
-            allLabel = stringResource(R.string.autoplay_all_addons),
+            title = "Addons permitidos",
+            allLabel = "Todos los addons instalados",
             items = installedAddonNames,
             selectedItems = playerSettings.streamAutoPlaySelectedAddons,
             onSelectionSaved = onSetSelectedAddons,
@@ -356,8 +356,8 @@ internal fun AutoPlaySettingsDialogs(
 
     if (showPluginSelectionDialog) {
         StreamAutoPlayProviderSelectionDialog(
-            title = stringResource(R.string.autoplay_allowed_plugins),
-            allLabel = stringResource(R.string.autoplay_all_plugins),
+            title = "Plugins permitidos",
+            allLabel = "Todos los plugins habilitados",
             items = enabledPluginNames,
             selectedItems = playerSettings.streamAutoPlaySelectedPlugins,
             onSelectionSaved = onSetSelectedPlugins,
@@ -387,13 +387,13 @@ private fun NextEpisodeThresholdModeDialog(
     val options = listOf(
         Triple(
             NextEpisodeThresholdMode.PERCENTAGE,
-            stringResource(R.string.autoplay_threshold_pct),
-            stringResource(R.string.autoplay_threshold_pct_desc)
+            "Porcentaje",
+            "Mostrar por porcentaje de reproducción cuando no haya marca de tiempo de cierre disponible."
         ),
         Triple(
             NextEpisodeThresholdMode.MINUTES_BEFORE_END,
-            stringResource(R.string.autoplay_threshold_min),
-            stringResource(R.string.autoplay_threshold_min_desc)
+            "Minutos antes del final",
+            "Mostrar esta cantidad de minutos antes del final del episodio cuando no haya marca de tiempo de cierre."
         )
     )
 
@@ -413,7 +413,7 @@ private fun NextEpisodeThresholdModeDialog(
                     .padding(24.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.autoplay_threshold_mode),
+                    text = "Modo de umbral para siguiente episodio",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary
                 )
@@ -468,7 +468,7 @@ private fun NextEpisodeThresholdModeDialog(
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Icon(
                                         imageVector = Icons.Default.Check,
-                                        contentDescription = stringResource(R.string.cd_selected),
+                                        contentDescription = "Seleccionado",
                                         tint = NuvioColors.Primary,
                                         modifier = Modifier.height(20.dp)
                                     )
@@ -484,10 +484,10 @@ private fun NextEpisodeThresholdModeDialog(
 
 private fun formatReuseCacheDuration(hours: Int): String {
     return when {
-        hours < 24 -> "$hours hour${if (hours == 1) "" else "s"}"
+        hours < 24 -> "$hours hora${if (hours == 1) "" else "s"}"
         hours % 24 == 0 -> {
             val days = hours / 24
-            "$days day${if (days == 1) "" else "s"}"
+            "$days día${if (days == 1) "" else "s"}"
         }
         else -> {
             val days = hours / 24
@@ -505,9 +505,9 @@ private fun StreamAutoPlayModeDialog(
 ) {
     val focusRequester = remember { FocusRequester() }
     val options = listOf(
-        Triple(StreamAutoPlayMode.MANUAL, stringResource(R.string.autoplay_mode_manual), stringResource(R.string.autoplay_mode_manual_desc)),
-        Triple(StreamAutoPlayMode.FIRST_STREAM, stringResource(R.string.autoplay_mode_first), stringResource(R.string.autoplay_mode_first_desc)),
-        Triple(StreamAutoPlayMode.REGEX_MATCH, stringResource(R.string.autoplay_mode_regex), stringResource(R.string.autoplay_mode_regex_desc))
+        Triple(StreamAutoPlayMode.MANUAL, "Manual", "Mostrar siempre la lista de fuentes y permitirme elegir."),
+        Triple(StreamAutoPlayMode.FIRST_STREAM, "Reproducir primera fuente", "Reproducir la primera fuente disponible automáticamente."),
+        Triple(StreamAutoPlayMode.REGEX_MATCH, "Reproducir coincidencia de regex", "Reproducir la primera fuente cuyo texto coincida con tu patrón regex.")
     )
 
     LaunchedEffect(Unit) {
@@ -526,7 +526,7 @@ private fun StreamAutoPlayModeDialog(
                     .padding(24.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.autoplay_stream_selection),
+                    text = "Selección automática de fuente",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary
                 )
@@ -582,7 +582,7 @@ private fun StreamAutoPlayModeDialog(
                                 if (isSelected) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
-                                        contentDescription = stringResource(R.string.cd_selected),
+                                        contentDescription = "Seleccionado",
                                         tint = NuvioColors.Primary,
                                         modifier = Modifier.height(20.dp)
                                     )
@@ -629,7 +629,7 @@ private fun StreamReuseLastLinkCacheDurationDialog(
                     .padding(24.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.autoplay_last_link_cache),
+                    text = "Duración de caché del último enlace",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary
                 )
@@ -675,7 +675,7 @@ private fun StreamReuseLastLinkCacheDurationDialog(
                                 if (isSelected) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
-                                        contentDescription = stringResource(R.string.cd_selected),
+                                        contentDescription = "Seleccionado",
                                         tint = NuvioColors.Primary,
                                         modifier = Modifier.height(20.dp)
                                     )
@@ -699,18 +699,18 @@ private fun StreamAutoPlaySourceDialog(
     val options = listOf(
         Triple(
             StreamAutoPlaySource.ALL_SOURCES,
-            stringResource(R.string.autoplay_scope_all),
-            stringResource(R.string.autoplay_scope_all_desc)
+            "Todas las fuentes",
+            "La reproducción automática puede usar tanto addons instalados como plugins habilitados."
         ),
         Triple(
             StreamAutoPlaySource.INSTALLED_ADDONS_ONLY,
-            stringResource(R.string.autoplay_scope_addons),
-            stringResource(R.string.autoplay_scope_addons_desc)
+            "Solo addons instalados",
+            "La reproducción automática solo considera enlaces provenientes de tus addons instalados."
         ),
         Triple(
             StreamAutoPlaySource.ENABLED_PLUGINS_ONLY,
-            stringResource(R.string.autoplay_scope_plugins),
-            stringResource(R.string.autoplay_scope_plugins_desc)
+            "Solo plugins habilitados",
+            "La reproducción automática solo considera enlaces provenientes de plugins habilitados."
         )
     )
 
@@ -730,7 +730,7 @@ private fun StreamAutoPlaySourceDialog(
                     .padding(24.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.autoplay_scope),
+                    text = "Fuentes para reproducción automática",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary
                 )
@@ -785,7 +785,7 @@ private fun StreamAutoPlaySourceDialog(
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Icon(
                                         imageVector = Icons.Default.Check,
-                                        contentDescription = stringResource(R.string.cd_selected),
+                                        contentDescription = "Seleccionado",
                                         tint = NuvioColors.Primary,
                                         modifier = Modifier.height(20.dp)
                                     )
@@ -873,7 +873,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
                         if (selected.isEmpty()) {
                             Icon(
                                 imageVector = Icons.Default.Check,
-                                contentDescription = stringResource(R.string.cd_selected),
+                                contentDescription = "Seleccionado",
                                 tint = NuvioColors.Primary,
                                 modifier = Modifier.height(20.dp)
                             )
@@ -883,7 +883,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
 
                 if (items.isEmpty()) {
                     Text(
-                        text = stringResource(R.string.autoplay_no_items),
+                        text = "No hay elementos disponibles",
                         style = MaterialTheme.typography.bodySmall,
                         color = NuvioColors.TextSecondary
                     )
@@ -934,7 +934,7 @@ private fun StreamAutoPlayProviderSelectionDialog(
                                     if (isSelected) {
                                         Icon(
                                             imageVector = Icons.Default.Check,
-                                            contentDescription = stringResource(R.string.cd_selected),
+                                            contentDescription = "Seleccionado",
                                             tint = NuvioColors.Primary,
                                             modifier = Modifier.height(18.dp)
                                         )
@@ -963,18 +963,18 @@ private fun StreamRegexDialog(
     val keyboardController = LocalSoftwareKeyboardController.current
     val presets = remember {
         listOf(
-            "Any 1080p+" to "(2160p|4k|1080p)",
+            "Cualquiera 1080p+" to "(2160p|4k|1080p)",
             "4K / Remux" to "(2160p|4k|remux)",
-            "1080p Standard" to "(1080p|full\\s*hd)",
-            "720p / Smaller" to "(720p|webrip|web-dl)",
-            "WEB Sources" to "(web[-\\s]?dl|webrip)",
-            "BluRay Quality" to "(bluray|b[dr]rip|remux)",
+            "1080p Estándar" to "(1080p|full\\s*hd)",
+            "720p / Menor" to "(720p|webrip|web-dl)",
+            "Fuentes WEB" to "(web[-\\s]?dl|webrip)",
+            "Calidad BluRay" to "(bluray|b[dr]rip|remux)",
             "HEVC / x265" to "(hevc|x265|h\\.265)",
             "AVC / x264" to "(x264|h\\.264|avc)",
             "HDR / Dolby Vision" to "(hdr|hdr10\\+?|dv|dolby\\s*vision)",
             "Dolby Atmos / DTS" to "(atmos|truehd|dts[-\\s]?hd|dtsx?)",
-            "English" to "(\\beng\\b|english)",
-            "No CAM/TS" to "^(?!.*\\b(cam|hdcam|ts|telesync)\\b).*$"
+            "Inglés" to "(\\beng\\b|english)",
+            "Sin CAM/TS" to "^(?!.*\\b(cam|hdcam|ts|telesync)\\b).*$"
         )
     }
 
@@ -995,18 +995,18 @@ private fun StreamRegexDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.autoplay_regex_title),
+                    text = "Patrón Regex",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary
                 )
                 Text(
-                    text = stringResource(R.string.autoplay_regex_matches),
+                    text = "Busca coincidencias en el nombre del enlace/título/descripción/addon/url. Ejemplo: 4K|2160p|Remux",
                     style = MaterialTheme.typography.bodySmall,
                     color = NuvioColors.TextSecondary
                 )
 
                 Text(
-                    text = stringResource(R.string.autoplay_regex_presets),
+                    text = "Ajustes preestablecidos",
                     style = MaterialTheme.typography.titleSmall,
                     color = NuvioColors.TextSecondary
                 )
@@ -1128,7 +1128,7 @@ private fun StreamRegexDialog(
                         ),
                         shape = ButtonDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                     ) {
-                        Text(stringResource(R.string.action_cancel))
+                        Text("Cancelar")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -1144,7 +1144,7 @@ private fun StreamRegexDialog(
                         ),
                         shape = ButtonDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                     ) {
-                        Text(stringResource(R.string.action_none))
+                        Text("Limpiar")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -1153,7 +1153,7 @@ private fun StreamRegexDialog(
                             if (value.isNotEmpty()) {
                                 val valid = runCatching { Regex(value, RegexOption.IGNORE_CASE) }.isSuccess
                                 if (!valid) {
-                                    regexError = strInvalidRegex
+                                    regexError = "Patrón regex no válido"
                                     return@Button
                                 }
                             }
@@ -1167,7 +1167,7 @@ private fun StreamRegexDialog(
                         ),
                         shape = ButtonDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                     ) {
-                        Text(stringResource(R.string.action_save))
+                        Text("Guardar")
                     }
                 }
             }

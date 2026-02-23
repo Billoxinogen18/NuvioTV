@@ -68,7 +68,7 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
 ) {
     item(key = "audio_trailer_section_header") {
         Text(
-            text = stringResource(R.string.audio_trailer_section),
+            text = "Tráiler",
             style = MaterialTheme.typography.titleMedium,
             color = NuvioColors.TextSecondary,
             modifier = Modifier.padding(vertical = 8.dp)
@@ -78,8 +78,8 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
     item(key = "audio_trailer_enabled") {
         ToggleSettingsItem(
             icon = Icons.Default.PlayCircle,
-            title = stringResource(R.string.audio_autoplay_trailers),
-            subtitle = stringResource(R.string.audio_autoplay_trailers_sub),
+            title = "Reproducción automática de tráilers",
+            subtitle = "Reproducir tráilers automáticamente en la pantalla de detalles tras un periodo de inactividad",
             isChecked = trailerSettings.enabled,
             onCheckedChange = onSetTrailerEnabled,
             onFocused = onItemFocused,
@@ -91,7 +91,7 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
         item(key = "audio_trailer_delay") {
             SliderSettingsItem(
                 icon = Icons.Default.Timer,
-                title = stringResource(R.string.audio_trailer_delay),
+                title = "Retraso del tráiler",
                 value = trailerSettings.delaySeconds,
                 valueText = "${trailerSettings.delaySeconds}s",
                 minValue = 3,
@@ -116,7 +116,7 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
 
     item(key = "audio_passthrough_info") {
         Text(
-            text = stringResource(R.string.audio_passthrough_info),
+            text = "El paso directo de audio (passthrough para TrueHD, DTS, AC-3, etc.) es automático. Al conectar a un receptor AV o barra de sonido compatible por HDMI, el audio sin pérdida se envía tal cual sin decodificar.",
             style = MaterialTheme.typography.bodySmall,
             color = NuvioColors.TextSecondary,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -125,8 +125,8 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
 
     item(key = "audio_preferred_language") {
         val audioLangName = when (playerSettings.preferredAudioLanguage) {
-            AudioLanguageOption.DEFAULT -> stringResource(R.string.audio_lang_default)
-            AudioLanguageOption.DEVICE -> stringResource(R.string.audio_lang_device)
+            AudioLanguageOption.DEFAULT -> "Predeterminado (archivo multimedia)"
+            AudioLanguageOption.DEVICE -> "Idioma del dispositivo"
             else -> AVAILABLE_SUBTITLE_LANGUAGES.find {
                 it.code == playerSettings.preferredAudioLanguage
             }?.name ?: playerSettings.preferredAudioLanguage
@@ -134,7 +134,7 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
 
         NavigationSettingsItem(
             icon = Icons.Default.Language,
-            title = stringResource(R.string.audio_preferred_lang),
+            title = "Idioma de audio preferido",
             subtitle = audioLangName,
             onClick = onShowAudioLanguageDialog,
             onFocused = onItemFocused,
@@ -145,8 +145,8 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
     item(key = "audio_skip_silence") {
         ToggleSettingsItem(
             icon = Icons.Default.Speed,
-            title = stringResource(R.string.audio_skip_silence),
-            subtitle = stringResource(R.string.audio_skip_silence_sub),
+            title = "Omitir silencios",
+            subtitle = "Omitir las partes silenciosas del audio durante la reproducción",
             isChecked = playerSettings.skipSilence,
             onCheckedChange = onSetSkipSilence,
             onFocused = onItemFocused,
@@ -157,7 +157,7 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
     item(key = "audio_advanced_header") {
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.audio_advanced_section),
+            text = "Audio Avanzado",
             style = MaterialTheme.typography.titleMedium,
             color = NuvioColors.TextSecondary,
             modifier = Modifier.padding(vertical = 8.dp)
@@ -166,7 +166,7 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
 
     item(key = "audio_advanced_warning") {
         Text(
-            text = stringResource(R.string.audio_advanced_warning),
+            text = "Estos ajustes pueden causar problemas en algunos dispositivos. Cámbialos solo si sabes lo que haces.",
             style = MaterialTheme.typography.bodySmall,
             color = Color(0xFFFF9800),
             modifier = Modifier.padding(bottom = 8.dp)
@@ -175,15 +175,15 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
 
     item(key = "audio_decoder_priority") {
         val decoderName = when (playerSettings.decoderPriority) {
-            0 -> stringResource(R.string.audio_decoder_device_only)
-            1 -> stringResource(R.string.audio_decoder_prefer_device)
-            2 -> stringResource(R.string.audio_decoder_prefer_app)
-            else -> stringResource(R.string.audio_decoder_prefer_device)
+            0 -> "Solo decodificadores del dispositivo"
+            1 -> "Preferir decodificadores del dispositivo"
+            2 -> "Preferir decodificadores de la app (FFmpeg)"
+            else -> "Preferir decodificadores del dispositivo"
         }
 
         NavigationSettingsItem(
             icon = Icons.Default.Tune,
-            title = stringResource(R.string.audio_decoder_priority),
+            title = "Prioridad del decodificador",
             subtitle = decoderName,
             onClick = onShowDecoderPriorityDialog,
             onFocused = onItemFocused,
@@ -194,8 +194,8 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
     item(key = "audio_tunneled_playback") {
         ToggleSettingsItem(
             icon = Icons.Default.VolumeUp,
-            title = stringResource(R.string.audio_tunneled),
-            subtitle = stringResource(R.string.audio_tunneled_sub),
+            title = "Reproducción tunelizada (Tunneled Playback)",
+            subtitle = "Sincronización de audio/video a nivel de hardware. Puede mejorar la reproducción en algunos dispositivos Android TV",
             isChecked = playerSettings.tunnelingEnabled,
             onCheckedChange = onSetTunnelingEnabled,
             onFocused = onItemFocused,
@@ -206,8 +206,8 @@ internal fun LazyListScope.trailerAndAudioSettingsItems(
     item(key = "audio_dv7_hevc_fallback") {
         ToggleSettingsItem(
             icon = Icons.Default.Tune,
-            title = stringResource(R.string.audio_dv_title),
-            subtitle = stringResource(R.string.audio_dv_sub),
+            title = "Conversión de DV7 → HEVC",
+            subtitle = "Asignar el perfil 7 de Dolby Vision a HEVC estándar para dispositivos sin soporte de hardware para DV",
             isChecked = playerSettings.mapDV7ToHevc,
             onCheckedChange = onSetMapDV7ToHevc,
             onFocused = onItemFocused,
@@ -258,8 +258,8 @@ private fun AudioLanguageSelectionDialog(
 ) {
     val focusRequester = remember { FocusRequester() }
     val specialOptions = listOf(
-        AudioLanguageOption.DEFAULT to stringResource(R.string.audio_lang_default),
-        AudioLanguageOption.DEVICE to stringResource(R.string.audio_lang_device)
+        AudioLanguageOption.DEFAULT to "Predeterminado (archivo multimedia)",
+        AudioLanguageOption.DEVICE to "Idioma del dispositivo"
     )
     val allOptions = specialOptions + AVAILABLE_SUBTITLE_LANGUAGES.map { it.code to it.name }
 
@@ -279,7 +279,7 @@ private fun AudioLanguageSelectionDialog(
                     .padding(24.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.audio_preferred_lang),
+                    text = "Idioma de audio preferido",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary
                 )
@@ -333,7 +333,7 @@ private fun AudioLanguageSelectionDialog(
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Icon(
                                         imageVector = Icons.Default.Check,
-                                        contentDescription = stringResource(R.string.cd_selected),
+                                        contentDescription = "Seleccionado",
                                         tint = NuvioColors.Primary,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -355,9 +355,9 @@ private fun DecoderPriorityDialog(
 ) {
     val focusRequester = remember { FocusRequester() }
     val options = listOf(
-        Triple(0, stringResource(R.string.audio_decoder_device_only), stringResource(R.string.audio_decoder_device_only_desc)),
-        Triple(1, stringResource(R.string.audio_decoder_prefer_device), stringResource(R.string.audio_decoder_prefer_device_desc)),
-        Triple(2, stringResource(R.string.audio_decoder_prefer_app), stringResource(R.string.audio_decoder_prefer_app_desc))
+        Triple(0, "Solo decodificadores del dispositivo", "Usar solo los decodificadores de hardware integrados. Es lo más compatible, pero puede que no soporte todos los formatos."),
+        Triple(1, "Preferir decodificadores del dispositivo", "Usar decodificadores de hardware cuando estén disponibles, y FFmpeg como alternativa. Recomendado para la mayoría de dispositivos."),
+        Triple(2, "Preferir decodificadores de la app (FFmpeg)", "Usar decodificadores FFmpeg cuando estén disponibles. Mejor soporte de formatos, pero mayor uso de CPU.")
     )
 
     LaunchedEffect(Unit) {
@@ -376,13 +376,13 @@ private fun DecoderPriorityDialog(
                     .padding(24.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.audio_decoder_priority),
+                    text = "Prioridad del decodificador",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.audio_decoder_controls),
+                    text = "Controla si se usan decodificadores de hardware o de software (FFmpeg) para audio y video",
                     style = MaterialTheme.typography.bodySmall,
                     color = NuvioColors.TextSecondary
                 )
@@ -439,7 +439,7 @@ private fun DecoderPriorityDialog(
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Icon(
                                         imageVector = Icons.Default.Check,
-                                        contentDescription = stringResource(R.string.cd_selected),
+                                        contentDescription = "Seleccionado",
                                         tint = NuvioColors.Primary,
                                         modifier = Modifier.size(20.dp)
                                     )

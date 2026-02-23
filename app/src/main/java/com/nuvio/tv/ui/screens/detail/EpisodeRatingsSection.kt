@@ -45,14 +45,14 @@ fun EpisodeRatingsSection(
     isLoading: Boolean,
     error: String?,
     modifier: Modifier = Modifier,
-    title: String = "Ratings",
+    title: String = "Calificaciones",
     upFocusRequester: FocusRequester? = null,
     firstItemFocusRequester: FocusRequester? = null
 ) {
     val seasonNumbers = remember(episodes) {
         episodes
             .mapNotNull { it.season }
-            .filter { it > 0 } // Never show specials season (S0)
+            .filter { it > 0 } // Nunca mostrar la temporada de especiales (S0)
             .distinct()
             .sorted()
     }
@@ -121,7 +121,7 @@ fun EpisodeRatingsSection(
         when {
             isLoading -> {
                 Text(
-                    text = stringResource(R.string.ratings_loading),
+                    text = "Cargando calificaciones de los episodios...",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioColors.TextSecondary,
                     modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp)
@@ -137,7 +137,7 @@ fun EpisodeRatingsSection(
             }
             seasonNumbers.isEmpty() -> {
                 Text(
-                    text = stringResource(R.string.ratings_unavailable),
+                    text = "Las calificaciones de los episodios no están disponibles.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioColors.TextSecondary,
                     modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp)
@@ -194,7 +194,7 @@ fun EpisodeRatingsSection(
                 }
 
                 Text(
-                    text = stringResource(R.string.ratings_season_summary, selectedSeason, episodesForSeason.size),
+                    text = "Temporada $selectedSeason • ${episodesForSeason.size} episodios",
                     style = MaterialTheme.typography.labelSmall,
                     color = NuvioColors.TextTertiary,
                     modifier = Modifier.padding(horizontal = 48.dp, vertical = 2.dp)
@@ -271,11 +271,3 @@ private fun ratingTextColor(value: Double): Color {
         else -> Color.White
     }
 }
-
-private data class EpisodeRatingChipUi(
-    val id: String,
-    val episodeNumber: Int,
-    val ratingText: String,
-    val chipColor: Color,
-    val chipTextColor: Color
-)

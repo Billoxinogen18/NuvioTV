@@ -74,7 +74,7 @@ fun LayoutSelectionScreen(
         ) {
             // Header
             Text(
-                text = stringResource(R.string.layout_selection_welcome),
+                text = "Bienvenido a Nuvio",
                 style = MaterialTheme.typography.headlineLarge,
                 color = NuvioColors.TextPrimary
             )
@@ -82,7 +82,7 @@ fun LayoutSelectionScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = stringResource(R.string.layout_selection_subtitle),
+                text = "Elige el diseño de tu pantalla de inicio",
                 style = MaterialTheme.typography.bodyLarge,
                 color = NuvioColors.TextSecondary
             )
@@ -148,7 +148,7 @@ fun LayoutSelectionScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = stringResource(R.string.layout_selection_continue),
+                        text = "Continuar",
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White
                     )
@@ -227,9 +227,9 @@ private fun LayoutOptionCard(
 
             Text(
                 text = when (layout) {
-                    HomeLayout.CLASSIC -> stringResource(R.string.layout_classic_desc)
-                    HomeLayout.GRID -> stringResource(R.string.layout_grid_desc)
-                    HomeLayout.MODERN -> stringResource(R.string.layout_modern_desc)
+                    HomeLayout.CLASSIC -> "Desplázate por las categorías horizontalmente"
+                    HomeLayout.GRID -> "Explora todo en una cuadrícula vertical con sección principal"
+                    HomeLayout.MODERN -> "Sección principal fija con una sola fila activa para explorar más rápido"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = NuvioColors.TextTertiary
@@ -239,7 +239,7 @@ private fun LayoutOptionCard(
             if (isSelected) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Selected",
+                    contentDescription = "Seleccionado",
                     tint = NuvioColors.FocusRing,
                     modifier = Modifier
                         .align(Alignment.TopEnd)

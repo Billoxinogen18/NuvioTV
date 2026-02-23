@@ -33,8 +33,8 @@ fun TmdbSettingsScreen(
     BackHandler { onBackPress() }
 
     SettingsStandaloneScaffold(
-        title = stringResource(R.string.tmdb_title),
-        subtitle = stringResource(R.string.tmdb_subtitle)
+        title = "Enriquecimiento TMDB",
+        subtitle = "Elige qué campos de metadatos deben provenir de TMDB"
     ) {
         TmdbSettingsContent(viewModel = viewModel)
     }
@@ -53,8 +53,8 @@ fun TmdbSettingsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SettingsDetailHeader(
-            title = stringResource(R.string.tmdb_title),
-            subtitle = stringResource(R.string.tmdb_subtitle)
+            title = "Enriquecimiento TMDB",
+            subtitle = "Elige qué campos de metadatos deben provenir de TMDB"
         )
 
         SettingsGroupCard(
@@ -68,8 +68,8 @@ fun TmdbSettingsContent(
             ) {
                 item(key = "tmdb_enabled") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.tmdb_enable_title),
-                        subtitle = stringResource(R.string.tmdb_enable_subtitle),
+                        title = "Activar Enriquecimiento TMDB",
+                        subtitle = "Usa TMDB como fuente de metadatos para mejorar los datos de los addons",
                         checked = uiState.enabled,
                         onToggle = { viewModel.onEvent(TmdbSettingsEvent.ToggleEnabled(!uiState.enabled)) },
                         modifier = if (initialFocusRequester != null) {
@@ -86,8 +86,8 @@ fun TmdbSettingsContent(
                         ?.name
                         ?: uiState.language.uppercase()
                     SettingsActionRow(
-                        title = stringResource(R.string.tmdb_language_title),
-                        subtitle = stringResource(R.string.tmdb_language_subtitle),
+                        title = "Idioma",
+                        subtitle = "Idioma de metadatos de TMDB para títulos, logos y campos activos",
                         value = languageName,
                         enabled = uiState.enabled,
                         onClick = { showLanguageDialog = true }
@@ -96,8 +96,8 @@ fun TmdbSettingsContent(
 
                 item(key = "tmdb_artwork") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.tmdb_artwork_title),
-                        subtitle = stringResource(R.string.tmdb_artwork_subtitle),
+                        title = "Arte (Artwork)",
+                        subtitle = "Logos e imágenes de fondo desde TMDB",
                         checked = uiState.useArtwork,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(TmdbSettingsEvent.ToggleArtwork(!uiState.useArtwork)) }
@@ -106,8 +106,8 @@ fun TmdbSettingsContent(
 
                 item(key = "tmdb_basic_info") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.tmdb_basic_info_title),
-                        subtitle = stringResource(R.string.tmdb_basic_info_subtitle),
+                        title = "Información Básica",
+                        subtitle = "Descripción, géneros y calificación desde TMDB",
                         checked = uiState.useBasicInfo,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(TmdbSettingsEvent.ToggleBasicInfo(!uiState.useBasicInfo)) }
@@ -116,8 +116,8 @@ fun TmdbSettingsContent(
 
                 item(key = "tmdb_details") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.tmdb_details_title),
-                        subtitle = stringResource(R.string.tmdb_details_subtitle),
+                        title = "Detalles",
+                        subtitle = "Duración, fecha de estreno, país e idioma desde TMDB",
                         checked = uiState.useDetails,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(TmdbSettingsEvent.ToggleDetails(!uiState.useDetails)) }
@@ -126,8 +126,8 @@ fun TmdbSettingsContent(
 
                 item(key = "tmdb_credits") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.tmdb_credits_title),
-                        subtitle = stringResource(R.string.tmdb_credits_subtitle),
+                        title = "Créditos",
+                        subtitle = "Reparto con fotos, director y guionista desde TMDB",
                         checked = uiState.useCredits,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(TmdbSettingsEvent.ToggleCredits(!uiState.useCredits)) }
@@ -136,8 +136,8 @@ fun TmdbSettingsContent(
 
                 item(key = "tmdb_productions") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.tmdb_productions_title),
-                        subtitle = stringResource(R.string.tmdb_productions_subtitle),
+                        title = "Productoras",
+                        subtitle = "Compañías productoras desde TMDB",
                         checked = uiState.useProductions,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(TmdbSettingsEvent.ToggleProductions(!uiState.useProductions)) }
@@ -146,8 +146,8 @@ fun TmdbSettingsContent(
 
                 item(key = "tmdb_networks") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.tmdb_networks_title),
-                        subtitle = stringResource(R.string.tmdb_networks_subtitle),
+                        title = "Cadenas/Networks",
+                        subtitle = "Cadenas de TV con logos desde TMDB",
                         checked = uiState.useNetworks,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(TmdbSettingsEvent.ToggleNetworks(!uiState.useNetworks)) }
@@ -156,8 +156,8 @@ fun TmdbSettingsContent(
 
                 item(key = "tmdb_episodes") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.tmdb_episodes_title),
-                        subtitle = stringResource(R.string.tmdb_episodes_subtitle),
+                        title = "Episodios",
+                        subtitle = "Títulos de episodios, sinopsis, miniaturas y duración desde TMDB",
                         checked = uiState.useEpisodes,
                         enabled = uiState.enabled,
                         onToggle = { viewModel.onEvent(TmdbSettingsEvent.ToggleEpisodes(!uiState.useEpisodes)) }
@@ -166,8 +166,8 @@ fun TmdbSettingsContent(
 
                 item(key = "tmdb_more_like_this") {
                     SettingsToggleRow(
-                        title = stringResource(R.string.tmdb_more_like_this_title),
-                        subtitle = stringResource(R.string.tmdb_more_like_this_subtitle),
+                        title = "Más como esto",
+                        subtitle = "Fondos de recomendaciones de TMDB en la página de detalles",
                         checked = uiState.useMoreLikeThis,
                         enabled = uiState.enabled,
                         onToggle = {
@@ -184,11 +184,11 @@ fun TmdbSettingsContent(
 
     if (showLanguageDialog) {
         LanguageSelectionDialog(
-            title = stringResource(R.string.tmdb_language_dialog_title),
+            title = "Idioma de TMDB",
             selectedLanguage = uiState.language,
             showNoneOption = false,
             onLanguageSelected = { language ->
-                viewModel.onEvent(TmdbSettingsEvent.SetLanguage(language ?: "en"))
+                viewModel.onEvent(TmdbSettingsEvent.SetLanguage(language ?: "es"))
                 showLanguageDialog = false
             },
             onDismiss = { showLanguageDialog = false }

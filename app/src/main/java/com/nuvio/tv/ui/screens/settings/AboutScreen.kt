@@ -43,8 +43,8 @@ fun AboutScreen(
     BackHandler { onBackPress() }
 
     SettingsStandaloneScaffold(
-        title = stringResource(R.string.about_title),
-        subtitle = stringResource(R.string.about_subtitle)
+        title = "Acerca de",
+        subtitle = "Información de la aplicación, actualizaciones y enlaces legales"
     ) {
         AboutSettingsContent()
     }
@@ -62,8 +62,8 @@ fun AboutSettingsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SettingsDetailHeader(
-            title = stringResource(R.string.about_title),
-            subtitle = stringResource(R.string.about_subtitle)
+            title = "Acerca de",
+            subtitle = "Información de la aplicación, actualizaciones y enlaces legales"
         )
 
         SettingsGroupCard(
@@ -87,14 +87,14 @@ fun AboutSettingsContent(
                 )
 
                 Text(
-                    text = stringResource(R.string.about_made_with_love),
+                    text = "Hecho con \u2764\uFE0F por Tapframe y amigos",
                     style = MaterialTheme.typography.bodySmall,
                     color = NuvioColors.TextSecondary,
                     textAlign = TextAlign.Center
                 )
 
                 Text(
-                    text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+                    text = "Versión ${BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.bodySmall,
                     color = NuvioColors.TextSecondary,
                     textAlign = TextAlign.Center
@@ -103,8 +103,8 @@ fun AboutSettingsContent(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 SettingsActionRow(
-                    title = stringResource(R.string.about_check_updates),
-                    subtitle = stringResource(R.string.about_check_updates_subtitle),
+                    title = "Buscar actualizaciones",
+                    subtitle = "Descargar la última versión",
                     trailingIcon = Icons.Default.OpenInNew,
                     modifier = if (initialFocusRequester != null) {
                         Modifier.focusRequester(initialFocusRequester)
@@ -117,8 +117,8 @@ fun AboutSettingsContent(
                 )
 
                 SettingsActionRow(
-                    title = stringResource(R.string.about_privacy_policy),
-                    subtitle = stringResource(R.string.about_privacy_policy_subtitle),
+                    title = "Política de privacidad",
+                    subtitle = "Ver nuestra política de privacidad",
                     trailingIcon = Icons.Default.OpenInNew,
                     onClick = {
                         val intent = Intent(

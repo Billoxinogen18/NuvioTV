@@ -295,7 +295,7 @@ fun MetaDetailsScreen(
             }
             uiState.error != null -> {
                 ErrorState(
-                    message = uiState.error ?: stringResource(R.string.error_generic),
+                    message = uiState.error ?: "Ocurrió un error",
                     onRetry = { viewModel.onEvent(MetaDetailsEvent.OnRetry) }
                 )
             }
@@ -445,7 +445,7 @@ fun MetaDetailsScreen(
 
         if (uiState.showListPicker) {
             LibraryListPickerDialog(
-                title = uiState.meta?.name ?: stringResource(R.string.detail_lists_fallback),
+                title = uiState.meta?.name ?: "Listas",
                 tabs = uiState.libraryListTabs,
                 membership = uiState.pickerMembership,
                 isPending = uiState.pickerPending,
@@ -762,7 +762,7 @@ private fun MetaDetailsContent(
                 add(
                     PeopleTabItem(
                         tab = PeopleSectionTab.CAST,
-                        label = strTabCast,
+                        label = "Creadores y reparto",
                         focusRequester = castTabFocusRequester
                     )
                 )
@@ -771,7 +771,7 @@ private fun MetaDetailsContent(
                 add(
                     PeopleTabItem(
                         tab = PeopleSectionTab.RATINGS,
-                        label = strTabRatings,
+                        label = "Calificaciones",
                         focusRequester = ratingsTabFocusRequester
                     )
                 )
@@ -780,7 +780,7 @@ private fun MetaDetailsContent(
                 add(
                     PeopleTabItem(
                         tab = PeopleSectionTab.MORE_LIKE_THIS,
-                        label = strTabMoreLikeThis,
+                        label = "Similares",
                         focusRequester = moreLikeTabFocusRequester
                     )
                 )
@@ -1092,7 +1092,7 @@ private fun MetaDetailsContent(
                             PeopleSectionTab.CAST -> {
                                 CastSection(
                                     cast = normalCastMembers,
-                                    title = if (hasPeopleTabs) "" else strTabCast,
+                                    title = if (hasPeopleTabs) "" else "Creadores y reparto",
                                     leadingCast = directorWriterMembers,
                                     upFocusRequester = castTabFocusRequester.takeIf { hasPeopleTabs },
                                     restorePersonId = if (pendingRestoreType == RestoreTarget.CAST_MEMBER) pendingRestoreCastPersonId else null,
@@ -1134,7 +1134,7 @@ private fun MetaDetailsContent(
                                     ratings = episodeImdbRatings,
                                     isLoading = isEpisodeRatingsLoading,
                                     error = episodeRatingsError,
-                                    title = if (hasPeopleTabs) "" else strTabRatings,
+                                    title = if (hasPeopleTabs) "" else "Calificaciones",
                                     upFocusRequester = if (hasPeopleTabs) {
                                         ratingsTabFocusRequester
                                     } else {
@@ -1152,7 +1152,7 @@ private fun MetaDetailsContent(
                 if (meta.networks.isNotEmpty()) {
                     item(key = "networks", contentType = "horizontal_row") {
                         CompanyLogosSection(
-                            title = stringResource(R.string.detail_section_network),
+                            title = "Cadena",
                             companies = meta.networks
                         )
                     }
@@ -1161,7 +1161,7 @@ private fun MetaDetailsContent(
                 if (meta.productionCompanies.isNotEmpty()) {
                     item(key = "production", contentType = "horizontal_row") {
                         CompanyLogosSection(
-                            title = stringResource(R.string.detail_section_production),
+                            title = "Producción",
                             companies = meta.productionCompanies
                         )
                     }
@@ -1170,7 +1170,7 @@ private fun MetaDetailsContent(
                 if (meta.productionCompanies.isNotEmpty()) {
                     item(key = "production", contentType = "horizontal_row") {
                         CompanyLogosSection(
-                            title = stringResource(R.string.detail_section_production),
+                            title = "Producción",
                             companies = meta.productionCompanies
                         )
                     }
@@ -1179,7 +1179,7 @@ private fun MetaDetailsContent(
                 if (meta.networks.isNotEmpty()) {
                     item(key = "networks", contentType = "horizontal_row") {
                         CompanyLogosSection(
-                            title = stringResource(R.string.detail_section_network),
+                            title = "Cadena",
                             companies = meta.networks
                         )
                     }
@@ -1403,7 +1403,7 @@ private fun LibraryListPickerDialog(
     NuvioDialog(
         onDismiss = onDismiss,
         title = title,
-        subtitle = stringResource(R.string.detail_lists_subtitle),
+        subtitle = "Selecciona qué listas deben incluir este título.",
         width = 500.dp
     ) {
         if (!error.isNullOrBlank()) {
@@ -1458,7 +1458,7 @@ private fun LibraryListPickerDialog(
                     contentColor = NuvioColors.TextPrimary
                 )
             ) {
-                Text(if (isPending) stringResource(R.string.action_saving) else stringResource(R.string.action_save))
+                Text(if (isPending) "Guardando..." else "Guardar")
             }
         }
     }

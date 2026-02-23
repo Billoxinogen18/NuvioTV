@@ -378,7 +378,7 @@ fun SearchScreen(
                 if (trimmedSubmittedQuery.length < 2 || hasPendingUnsubmittedQuery) {
                     item {
                         Text(
-                            text = stringResource(R.string.search_keyboard_hint),
+                            text = "Presiona Buscar o Enter en el teclado",
                             style = androidx.tv.material3.MaterialTheme.typography.bodySmall,
                             color = NuvioColors.TextSecondary,
                             modifier = Modifier
@@ -392,11 +392,11 @@ fun SearchScreen(
                     trimmedSubmittedQuery.length < 2 && !hasPendingUnsubmittedQuery -> {
                         item {
                             EmptyScreenState(
-                                title = "Start Searching",
+                                title = "Empieza a buscar",
                                 subtitle = if (uiState.discoverEnabled) {
-                                    "Enter at least 2 characters"
+                                    "Escribe al menos 2 caracteres"
                                 } else {
-                                    "Discover is disabled. Enter at least 2 characters"
+                                    "La pestaña Explorar está desactivada. Escribe al menos 2 caracteres"
                                 },
                                 icon = Icons.Default.Search
                             )
@@ -419,7 +419,7 @@ fun SearchScreen(
                     uiState.error != null && uiState.catalogRows.isEmpty() -> {
                         item {
                             ErrorState(
-                                message = uiState.error ?: "Search failed",
+                                message = uiState.error ?: "La búsqueda falló",
                                 onRetry = { viewModel.onEvent(SearchEvent.Retry) }
                             )
                         }
@@ -428,8 +428,8 @@ fun SearchScreen(
                     uiState.catalogRows.isEmpty() || uiState.catalogRows.none { it.items.isNotEmpty() } -> {
                         item {
                             EmptyScreenState(
-                                title = "No Results",
-                                subtitle = "Try searching with different keywords",
+                                title = "Sin resultados",
+                                subtitle = "Intenta buscar con otras palabras clave",
                                 icon = Icons.Default.Search
                             )
                         }
@@ -574,15 +574,20 @@ private fun SearchInputField(
                     color = NuvioColors.TextTertiary
                 )
             },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = NuvioColors.BackgroundCard,
-                unfocusedContainerColor = NuvioColors.BackgroundCard,
-                focusedIndicatorColor = NuvioColors.FocusRing,
-                unfocusedIndicatorColor = NuvioColors.Border,
-                focusedTextColor = NuvioColors.TextPrimary,
-                unfocusedTextColor = NuvioColors.TextPrimary,
-                cursorColor = NuvioColors.FocusRing
+        keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(
+            onDone = {
+                onSubmit()
+                keyboardController?.hide()
+            }
+        ),
+        singleLine = true,
+        shape = RoundedCornerShape(12.dp),
+        placeholder = {
+            Text(
+                text = "Busca películas y series",
+                color = NuvioColors.TextTertiary
             )
         )
-    }
+    )
 }

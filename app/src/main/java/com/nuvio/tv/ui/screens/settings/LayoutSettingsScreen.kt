@@ -68,8 +68,8 @@ fun LayoutSettingsScreen(
     BackHandler { onBackPress() }
 
     SettingsStandaloneScaffold(
-        title = stringResource(R.string.layout_title),
-        subtitle = stringResource(R.string.layout_subtitle)
+        title = "Ajustes de Diseño",
+        subtitle = "Ajusta el diseño de inicio, visibilidad de contenido y pósters"
     ) {
         LayoutSettingsContent(viewModel = viewModel)
     }
@@ -137,8 +137,8 @@ fun LayoutSettingsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SettingsDetailHeader(
-            title = stringResource(R.string.layout_title),
-            subtitle = stringResource(R.string.layout_subtitle)
+            title = "Ajustes de Diseño",
+            subtitle = "Ajusta el diseño de inicio, visibilidad de contenido y pósters"
         )
 
         SettingsGroupCard(
@@ -155,8 +155,8 @@ fun LayoutSettingsContent(
         ) {
             item(key = "home_layout_section") {
                 CollapsibleSectionCard(
-                    title = stringResource(R.string.layout_section_home),
-                    description = stringResource(R.string.layout_section_home_desc),
+                    title = "Diseño de Inicio",
+                    description = "Elige la estructura y la sección destacada.",
                     expanded = homeLayoutExpanded,
                     onToggle = { homeLayoutExpanded = !homeLayoutExpanded },
                     focusRequester = homeLayoutHeaderFocus,
@@ -209,8 +209,8 @@ fun LayoutSettingsContent(
 
                     if (uiState.selectedLayout == HomeLayout.MODERN) {
                         CompactToggleRow(
-                            title = stringResource(R.string.layout_landscape_posters),
-                            subtitle = stringResource(R.string.layout_landscape_posters_sub),
+                            title = "Pósters Horizontales",
+                            subtitle = "Alterna entre tarjetas verticales y horizontales para la vista Moderna.",
                             checked = uiState.modernLandscapePostersEnabled,
                             onToggle = {
                                 viewModel.onEvent(
@@ -222,8 +222,8 @@ fun LayoutSettingsContent(
                             onFocused = { focusedSection = LayoutSettingsSection.HOME_LAYOUT }
                         )
                         CompactToggleRow(
-                            title = stringResource(R.string.layout_preview_row),
-                            subtitle = stringResource(R.string.layout_preview_row_sub),
+                            title = "Mostrar Fila de Vista Previa",
+                            subtitle = "Muestra una vista parcial de la fila inferior en el Inicio Moderno.",
                             checked = uiState.modernNextRowPreviewEnabled,
                             onToggle = {
                                 viewModel.onEvent(
@@ -238,12 +238,12 @@ fun LayoutSettingsContent(
 
                     if (uiState.heroSectionEnabled && uiState.availableCatalogs.isNotEmpty()) {
                         Text(
-                            text = stringResource(R.string.layout_hero_catalogs),
+                            text = "Catálogos Destacados",
                             style = MaterialTheme.typography.labelLarge,
                             color = NuvioColors.TextSecondary
                         )
                         Text(
-                            text = stringResource(R.string.layout_hero_catalogs_sub),
+                            text = "Selecciona uno o más catálogos para el contenido principal.",
                             style = MaterialTheme.typography.bodySmall,
                             color = NuvioColors.TextTertiary
                         )
@@ -271,8 +271,8 @@ fun LayoutSettingsContent(
 
             item(key = "home_content_section") {
                 CollapsibleSectionCard(
-                    title = stringResource(R.string.layout_section_content),
-                    description = stringResource(R.string.layout_section_content_desc),
+                    title = "Contenido de Inicio",
+                    description = "Controla lo que aparece en inicio y búsqueda.",
                     expanded = homeContentExpanded,
                     onToggle = { homeContentExpanded = !homeContentExpanded },
                     focusRequester = homeContentHeaderFocus,
@@ -280,8 +280,8 @@ fun LayoutSettingsContent(
                 ) {
                     if (!uiState.modernSidebarEnabled) {
                         CompactToggleRow(
-                            title = stringResource(R.string.layout_collapse_sidebar),
-                            subtitle = stringResource(R.string.layout_collapse_sidebar_sub),
+                            title = "Colapsar Menú Lateral",
+                            subtitle = "Oculta el menú lateral por defecto; se muestra al enfocarlo.",
                             checked = uiState.sidebarCollapsedByDefault,
                             onToggle = {
                                 viewModel.onEvent(
@@ -292,8 +292,8 @@ fun LayoutSettingsContent(
                         )
                     }
                     CompactToggleRow(
-                        title = stringResource(R.string.layout_modern_sidebar),
-                        subtitle = stringResource(R.string.layout_modern_sidebar_sub),
+                        title = "Menú Lateral Moderno ON/OFF",
+                        subtitle = "Activa la navegación lateral flotante.",
                         checked = uiState.modernSidebarEnabled,
                         onToggle = {
                             viewModel.onEvent(
@@ -304,8 +304,8 @@ fun LayoutSettingsContent(
                     )
                     if (uiState.modernSidebarEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                         CompactToggleRow(
-                            title = stringResource(R.string.layout_modern_sidebar_blur),
-                            subtitle = stringResource(R.string.layout_modern_sidebar_blur_sub),
+                            title = "Desenfoque de Menú Lateral Moderno",
+                            subtitle = "Alterna el efecto de desenfoque en el menú lateral.",
                             checked = uiState.modernSidebarBlurEnabled,
                             onToggle = {
                                 viewModel.onEvent(
@@ -316,8 +316,8 @@ fun LayoutSettingsContent(
                         )
                     }
                     CompactToggleRow(
-                        title = stringResource(R.string.layout_show_hero),
-                        subtitle = stringResource(R.string.layout_show_hero_sub),
+                        title = "Mostrar Sección Destacada",
+                        subtitle = "Muestra el carrusel principal en la parte superior de inicio.",
                         checked = uiState.heroSectionEnabled,
                         onToggle = {
                             viewModel.onEvent(
@@ -327,8 +327,8 @@ fun LayoutSettingsContent(
                         onFocused = { focusedSection = LayoutSettingsSection.HOME_CONTENT }
                     )
                     CompactToggleRow(
-                        title = stringResource(R.string.layout_show_discover),
-                        subtitle = stringResource(R.string.layout_show_discover_sub),
+                        title = "Mostrar Descubrir en Búsqueda",
+                        subtitle = "Muestra la sección de exploración cuando la búsqueda está vacía.",
                         checked = uiState.searchDiscoverEnabled,
                         onToggle = {
                             viewModel.onEvent(
@@ -339,8 +339,8 @@ fun LayoutSettingsContent(
                     )
                     if (uiState.selectedLayout != HomeLayout.MODERN) {
                         CompactToggleRow(
-                            title = stringResource(R.string.layout_poster_labels),
-                            subtitle = stringResource(R.string.layout_poster_labels_sub),
+                            title = "Mostrar Etiquetas de Pósters",
+                            subtitle = "Muestra los títulos debajo de los pósters en las filas y cuadrícula.",
                             checked = uiState.posterLabelsEnabled,
                             onToggle = {
                                 viewModel.onEvent(
@@ -352,8 +352,8 @@ fun LayoutSettingsContent(
                     }
                     if (uiState.selectedLayout != HomeLayout.MODERN) {
                         CompactToggleRow(
-                            title = stringResource(R.string.layout_addon_name),
-                            subtitle = stringResource(R.string.layout_addon_name_sub),
+                            title = "Mostrar Nombre del Addon",
+                            subtitle = "Muestra el nombre de la fuente debajo de los títulos del catálogo.",
                             checked = uiState.catalogAddonNameEnabled,
                             onToggle = {
                                 viewModel.onEvent(
@@ -364,8 +364,8 @@ fun LayoutSettingsContent(
                         )
                     }
                     CompactToggleRow(
-                        title = stringResource(R.string.layout_catalog_type),
-                        subtitle = stringResource(R.string.layout_catalog_type_sub),
+                        title = "Mostrar Tipo de Catálogo",
+                        subtitle = "Muestra el sufijo del tipo junto al nombre del catálogo (Películas/Series).",
                         checked = uiState.catalogTypeSuffixEnabled,
                         onToggle = {
                             viewModel.onEvent(
@@ -379,16 +379,16 @@ fun LayoutSettingsContent(
 
             item(key = "detail_page_section") {
                 CollapsibleSectionCard(
-                    title = stringResource(R.string.layout_section_detail),
-                    description = stringResource(R.string.layout_section_detail_desc),
+                    title = "Página de Detalles",
+                    description = "Ajustes para las pantallas de detalles y episodios.",
                     expanded = detailPageExpanded,
                     onToggle = { detailPageExpanded = !detailPageExpanded },
                     focusRequester = detailPageHeaderFocus,
                     onFocused = { focusedSection = LayoutSettingsSection.DETAIL_PAGE }
                 ) {
                     CompactToggleRow(
-                        title = stringResource(R.string.layout_blur_unwatched),
-                        subtitle = stringResource(R.string.layout_blur_unwatched_sub),
+                        title = "Desenfocar Episodios No Vistos",
+                        subtitle = "Desenfoca las miniaturas de los episodios hasta que se vean para evitar spoilers.",
                         checked = uiState.blurUnwatchedEpisodes,
                         onToggle = {
                             viewModel.onEvent(
@@ -399,8 +399,8 @@ fun LayoutSettingsContent(
                     )
 
                     CompactToggleRow(
-                        title = stringResource(R.string.layout_trailer_button),
-                        subtitle = stringResource(R.string.layout_trailer_button_sub),
+                        title = "Mostrar Botón de Tráiler",
+                        subtitle = "Muestra el botón de tráiler en la página de detalles (solo si está disponible).",
                         checked = uiState.detailPageTrailerButtonEnabled,
                         onToggle = {
                             viewModel.onEvent(
@@ -413,8 +413,8 @@ fun LayoutSettingsContent(
                     )
 
                     CompactToggleRow(
-                        title = stringResource(R.string.layout_prefer_external_meta),
-                        subtitle = stringResource(R.string.layout_prefer_external_meta_sub),
+                        title = "Preferir metadatos de addon externo",
+                        subtitle = "Usa metadatos de un addon externo en lugar del addon del catálogo.",
                         checked = uiState.preferExternalMetaAddonDetail,
                         onToggle = {
                             viewModel.onEvent(
@@ -430,8 +430,8 @@ fun LayoutSettingsContent(
 
             item(key = "focused_poster_section") {
                 CollapsibleSectionCard(
-                    title = stringResource(R.string.layout_section_focused),
-                    description = stringResource(R.string.layout_section_focused_desc),
+                    title = "Póster Enfocado",
+                    description = "Comportamiento avanzado para las tarjetas al enfocarlas.",
                     expanded = focusedPosterExpanded,
                     onToggle = { focusedPosterExpanded = !focusedPosterExpanded },
                     focusRequester = focusedPosterHeaderFocus,
@@ -443,8 +443,8 @@ fun LayoutSettingsContent(
 
                     if (!isModernLandscape) {
                         CompactToggleRow(
-                            title = stringResource(R.string.layout_expand_poster),
-                            subtitle = stringResource(R.string.layout_expand_poster_sub),
+                            title = "Expandir Póster Enfocado a Fondo",
+                            subtitle = "Expande el póster enfocado tras un breve retraso.",
                             checked = uiState.focusedPosterBackdropExpandEnabled,
                             onToggle = {
                                 viewModel.onEvent(
@@ -460,8 +460,8 @@ fun LayoutSettingsContent(
                     if (!isModernLandscape && uiState.focusedPosterBackdropExpandEnabled) {
                         SliderSettingsItem(
                             icon = Icons.Default.Timer,
-                            title = stringResource(R.string.layout_expand_delay),
-                            subtitle = stringResource(R.string.layout_expand_delay_sub),
+                            title = "Retraso de Expansión de Fondo",
+                            subtitle = "Cuánto tiempo esperar antes de expandir las tarjetas enfocadas.",
                             value = uiState.focusedPosterBackdropExpandDelaySeconds,
                             valueText = "${uiState.focusedPosterBackdropExpandDelaySeconds}s",
                             minValue = 1,
@@ -479,14 +479,14 @@ fun LayoutSettingsContent(
                     if (showAutoplayRow) {
                         CompactToggleRow(
                             title = if (isModern) {
-                                stringResource(R.string.layout_autoplay_trailer)
+                                "Auto-reproducir Tráiler"
                             } else {
-                                stringResource(R.string.layout_autoplay_trailer_expanded)
+                                "Auto-reproducir Tráiler en Tarjeta Expandida"
                             },
                             subtitle = if (isModern) {
-                                stringResource(R.string.layout_autoplay_trailer_sub)
+                                "Reproduce la vista previa del tráiler para el contenido enfocado."
                             } else {
-                                stringResource(R.string.layout_autoplay_trailer_expanded_sub)
+                                "Reproduce el tráiler dentro de la tarjeta expandida cuando esté disponible."
                             },
                             checked = uiState.focusedPosterBackdropTrailerEnabled,
                             onToggle = {
@@ -502,11 +502,11 @@ fun LayoutSettingsContent(
 
                     if (showAutoplayRow && uiState.focusedPosterBackdropTrailerEnabled) {
                         CompactToggleRow(
-                            title = stringResource(R.string.layout_trailer_muted),
+                            title = "Reproducir Tráiler Silenciado",
                             subtitle = if (isModern) {
-                                stringResource(R.string.layout_trailer_muted_sub_preview)
+                                "Silencia el audio del tráiler durante la auto-reproducción."
                             } else {
-                                stringResource(R.string.layout_trailer_muted_sub_expanded)
+                                "Silencia el audio del tráiler en las tarjetas expandidas."
                             },
                             checked = uiState.focusedPosterBackdropTrailerMuted,
                             onToggle = {
@@ -540,8 +540,8 @@ fun LayoutSettingsContent(
 
             item(key = "poster_style_section") {
                 CollapsibleSectionCard(
-                    title = stringResource(R.string.layout_section_card_style),
-                    description = stringResource(R.string.layout_section_card_style_desc),
+                    title = "Estilo de Tarjeta de Póster",
+                    description = "Ajusta el ancho de la tarjeta y el radio del borde.",
                     expanded = posterCardStyleExpanded,
                     onToggle = { posterCardStyleExpanded = !posterCardStyleExpanded },
                     focusRequester = posterCardStyleHeaderFocus,
@@ -585,7 +585,7 @@ private fun CollapsibleSectionCard(
         SettingsActionRow(
             title = title,
             subtitle = description,
-            value = if (expanded) stringResource(R.string.layout_open) else stringResource(R.string.layout_closed),
+            value = if (expanded) "Abierto" else "Cerrado",
             onClick = onToggle,
             trailingIcon = if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
             modifier = Modifier.focusRequester(focusRequester),
@@ -624,12 +624,12 @@ private fun ModernTrailerPlaybackTargetRow(
     onFocused: () -> Unit
 ) {
     Text(
-        text = stringResource(R.string.layout_trailer_location),
+        text = "Ubicación de Reproducción de Tráiler",
         style = MaterialTheme.typography.labelLarge,
         color = NuvioColors.TextSecondary
     )
     Text(
-        text = stringResource(R.string.layout_trailer_location_sub),
+        text = "Elige dónde se reproduce la vista previa en el Inicio Moderno.",
         style = MaterialTheme.typography.bodySmall,
         color = NuvioColors.TextTertiary
     )
@@ -639,7 +639,7 @@ private fun ModernTrailerPlaybackTargetRow(
     ) {
         item(key = "trailer_target_expanded_card") {
             SettingsChoiceChip(
-                label = stringResource(R.string.layout_trailer_expanded_card),
+                label = "Tarjeta Expandida",
                 selected = selectedTarget == FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD,
                 onClick = {
                     onTargetSelected(FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD)
@@ -649,7 +649,7 @@ private fun ModernTrailerPlaybackTargetRow(
         }
         item(key = "trailer_target_hero_media") {
             SettingsChoiceChip(
-                label = stringResource(R.string.layout_trailer_hero_media),
+                label = "Sección Destacada",
                 selected = selectedTarget == FocusedPosterTrailerPlaybackTarget.HERO_MEDIA,
                 onClick = {
                     onTargetSelected(FocusedPosterTrailerPlaybackTarget.HERO_MEDIA)
@@ -728,7 +728,7 @@ private fun LayoutCard(
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = stringResource(R.string.cd_selected),
+                        contentDescription = "Seleccionado",
                         tint = NuvioColors.FocusRing,
                         modifier = Modifier
                             .size(16.dp)
@@ -812,19 +812,19 @@ private fun PosterCardStyleControls(
     onFocused: () -> Unit
 ) {
     val widthOptions = listOf(
-        PresetOption(stringResource(R.string.layout_preset_compact), 104),
-        PresetOption(stringResource(R.string.layout_preset_dense), 112),
-        PresetOption(stringResource(R.string.layout_preset_standard), 120),
-        PresetOption(stringResource(R.string.layout_preset_balanced), 126),
-        PresetOption(stringResource(R.string.layout_preset_comfort), 134),
-        PresetOption(stringResource(R.string.layout_preset_large), 140)
+        PresetOption("Compacto", 104),
+        PresetOption("Denso", 112),
+        PresetOption("Estándar", 120),
+        PresetOption("Equilibrado", 126),
+        PresetOption("Cómodo", 134),
+        PresetOption("Grande", 140)
     )
     val radiusOptions = listOf(
-        PresetOption(stringResource(R.string.layout_preset_sharp), 0),
-        PresetOption(stringResource(R.string.layout_preset_subtle), 4),
-        PresetOption(stringResource(R.string.layout_preset_classic), 8),
-        PresetOption(stringResource(R.string.layout_preset_rounded), 12),
-        PresetOption(stringResource(R.string.layout_preset_pill), 16)
+        PresetOption("Recto", 0),
+        PresetOption("Sutil", 4),
+        PresetOption("Clásico", 8),
+        PresetOption("Redondeado", 12),
+        PresetOption("Ovalado", 16)
     )
 
     Column(
@@ -832,14 +832,14 @@ private fun PosterCardStyleControls(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         OptionRow(
-            title = stringResource(R.string.layout_card_width),
+            title = "Ancho",
             selectedValue = widthDp,
             options = widthOptions,
             onSelected = onWidthSelected,
             onFocused = onFocused
         )
         OptionRow(
-            title = stringResource(R.string.layout_card_radius),
+            title = "Radio de Borde",
             selectedValue = cornerRadiusDp,
             options = radiusOptions,
             onSelected = onCornerRadiusSelected,
@@ -864,7 +864,7 @@ private fun PosterCardStyleControls(
             )
         ) {
             Text(
-                text = stringResource(R.string.layout_reset_default),
+                text = "Restablecer Valores por Defecto",
                 style = MaterialTheme.typography.labelLarge,
                 color = NuvioColors.TextPrimary
             )
@@ -880,7 +880,7 @@ private fun OptionRow(
     onSelected: (Int) -> Unit,
     onFocused: () -> Unit
 ) {
-    val selectedLabel = options.firstOrNull { it.value == selectedValue }?.label ?: stringResource(R.string.layout_custom)
+    val selectedLabel = options.firstOrNull { it.value == selectedValue }?.label ?: "Personalizado"
 
     Text(
         text = "$title ($selectedLabel)",

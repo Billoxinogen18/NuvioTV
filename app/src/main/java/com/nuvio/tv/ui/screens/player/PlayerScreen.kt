@@ -243,7 +243,7 @@ fun PlayerScreen(
                                 width = result.appliedMode.physicalWidth,
                                 height = result.appliedMode.physicalHeight,
                                 refreshRate = result.appliedMode.refreshRate,
-                                statusMessage = if (result.isFallback) "Fallback applied" else null
+                                statusMessage = if (result.isFallback) "Alternativa aplicada" else null
                             )
                         )
                     )
@@ -1105,7 +1105,7 @@ private fun PlayerControlsOverlay(
                                 exit = fadeOut(animationSpec = tween(durationMillis = 180))
                             ) {
                                 Text(
-                                    text = stringResource(R.string.player_via, uiState.currentStreamName ?: ""),
+                                    text = "vía ${uiState.currentStreamName}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White.copy(alpha = 0.68f),
                                     maxLines = 2,
@@ -1145,7 +1145,7 @@ private fun PlayerControlsOverlay(
                     ControlButton(
                         icon = if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         iconPainter = if (uiState.isPlaying) customPausePainter else customPlayPainter,
-                        contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+                        contentDescription = if (uiState.isPlaying) "Pausar" else "Reproducir",
                         onClick = onPlayPause,
                         focusRequester = playPauseFocusRequester,
                         onFocused = onResetHideTimer
@@ -1155,7 +1155,7 @@ private fun PlayerControlsOverlay(
                         ControlButton(
                             icon = Icons.Default.ClosedCaption,
                             iconPainter = customSubtitlePainter,
-                            contentDescription = "Subtitles",
+                            contentDescription = "Subtítulos",
                             onClick = onShowSubtitleDialog,
                             onFocused = onResetHideTimer
                         )
@@ -1165,25 +1165,35 @@ private fun PlayerControlsOverlay(
                         ControlButton(
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
                             iconPainter = customAudioPainter,
-                            contentDescription = "Audio tracks",
+                            contentDescription = "Pistas de audio",
                             onClick = onShowAudioDialog,
                             onFocused = onResetHideTimer
                         )
                     }
 
                     ControlButton(
-                        icon = Icons.Default.SwapHoriz,
-                        iconPainter = customSourcePainter,
-                        contentDescription = "Sources",
-                        onClick = onShowSourcesPanel,
+                        icon = Icons.Default.AspectRatio,
+                        iconPainter = customAspectPainter,
+                        contentDescription = "Relación de aspecto",
+                        onClick = onToggleAspectRatio,
                         onFocused = onResetHideTimer
                     )
+
+                    if (!hasEpisodeContext) {
+                        ControlButton(
+                            icon = Icons.Default.SwapHoriz,
+                            iconPainter = customSourcePainter,
+                            contentDescription = "Fuentes",
+                            onClick = onShowSourcesPanel,
+                            onFocused = onResetHideTimer
+                        )
+                    }
 
                     if (hasEpisodeContext) {
                         ControlButton(
                             icon = Icons.AutoMirrored.Filled.List,
                             iconPainter = customEpisodesPainter,
-                            contentDescription = "Episodes",
+                            contentDescription = "Episodios",
                             onClick = onShowEpisodesPanel,
                             onFocused = onResetHideTimer
                         )
@@ -1233,13 +1243,9 @@ private fun PlayerControlsOverlay(
                     }
 
                     ControlButton(
-                        icon = if (uiState.showMoreDialog) {
-                            Icons.AutoMirrored.Filled.KeyboardArrowLeft
-                        } else {
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight
-                        },
-                        contentDescription = if (uiState.showMoreDialog) "Close more actions" else "More actions",
-                        onClick = onToggleMoreActions,
+                        icon = Icons.Default.MoreHoriz,
+                        contentDescription = "Más opciones",
+                        onClick = onShowMoreDialog,
                         onFocused = onResetHideTimer
                     )
                 }
@@ -1402,7 +1408,7 @@ private fun PlayerClockOverlay(
             color = Color.White.copy(alpha = 0.96f)
         )
         Text(
-            text = stringResource(R.string.player_ends_at, endTimeText),
+            text = "Termina a las: $endTimeText",
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 10.sp),
             color = Color.White.copy(alpha = 0.78f)
         )
@@ -1503,7 +1509,7 @@ private fun SubtitleDelayOverlay(subtitleDelayMs: Int) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringResource(R.string.player_subtitle_delay),
+                text = "Retraso de subtítulos",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = Color.White
             )
@@ -1597,7 +1603,7 @@ private fun ErrorOverlay(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = stringResource(R.string.player_error_title),
+                text = "Error de reproducción",
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White
             )
@@ -1616,7 +1622,7 @@ private fun ErrorOverlay(
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 DialogButton(
-                    text = stringResource(R.string.player_go_back),
+                    text = "Volver",
                     onClick = onBack,
                     isPrimary = true,
                     modifier = Modifier
@@ -1645,7 +1651,7 @@ private fun SpeedSelectionDialog(
                 modifier = Modifier.padding(24.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.player_speed_title),
+                    text = "Velocidad de reproducción",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary,
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -1687,22 +1693,24 @@ private fun MoreActionsDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.player_more_actions_title),
+                    text = "Más acciones",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
                 MoreActionItem(
-                    text = stringResource(R.string.player_more_speed),
+                    text = "Velocidad de reproducción",
                     onClick = onPlaybackSpeed
                 )
+                if (showSourcesAction) {
+                    MoreActionItem(
+                        text = "Fuentes",
+                        onClick = onSources
+                    )
+                }
                 MoreActionItem(
-                    text = stringResource(R.string.player_more_aspect_ratio),
-                    onClick = onToggleAspectRatio
-                )
-                MoreActionItem(
-                    text = stringResource(R.string.player_more_open_external),
+                    text = "Abrir en reproductor externo",
                     onClick = onOpenInExternalPlayer
                 )
             }
@@ -1772,7 +1780,7 @@ private fun SpeedItem(
             if (isSelected) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Selected",
+                    contentDescription = "Seleccionado",
                     tint = NuvioColors.Secondary,
                     modifier = Modifier.size(24.dp)
                 )
