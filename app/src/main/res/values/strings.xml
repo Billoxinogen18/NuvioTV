@@ -329,7 +329,6 @@
     <string name="layout_reset_default">Reset to Default</string>
     <string name="layout_custom">Custom</string>
 
-
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">MDBList Ratings</string>
     <string name="mdblist_subtitle">Configure external ratings shown in the detail hero</string>
@@ -459,7 +458,6 @@
     <string name="profile_addons">addons</string>
     <string name="profile_plugins">plugins</string>
 
-
     <!-- AddonManagerScreen -->
     <string name="addon_title">Addons</string>
     <string name="addon_readonly_notice">Using primary profile\'s addons and can\'t be changed</string>
@@ -494,7 +492,6 @@
     <string name="catalog_order_disabled_on_home">Disabled on Home</string>
     <string name="catalog_order_enable">Enable</string>
     <string name="catalog_order_disable">Disable</string>
-
 
     <!-- StreamScreen -->
     <string name="stream_retry">Retry</string>
@@ -555,7 +552,6 @@
 
     <!-- NextEpisodeCardOverlay -->
     <string name="next_episode_label">Next Episode</string>
-
 
     <!-- SearchScreen -->
     <string name="search_keyboard_hint">Press Done on the keyboard to search</string>
@@ -681,6 +677,11 @@
     <string name="update_title">App Update</string>
     <string name="update_downloading">Downloading update</string>
     <string name="update_unknown_sources">Allow installs from unknown sources to continue.</string>
+    <string name="update_close">Close</string>
+    <string name="update_open_settings">Open Settings</string>
+    <string name="update_install">Install</string>
+    <string name="update_ignore">Ignore</string>
+    
     <!-- AccountScreen -->
     <string name="account_title">Account</string>
     <string name="account_sign_in_description">Sign in to sync your library, watch progress, addons, and plugins across devices. Library and watch progress sync only when Trakt is not connected.</string>
@@ -735,9 +736,4 @@
     <string name="nav_addons">Addons</string>
     <string name="nav_settings">Settings</string>
     <string name="cd_expand_sidebar">Expand sidebar</string>
-
-    <string name="update_close">Close</string>
-    <string name="update_open_settings">Open Settings</string>
-    <string name="update_install">Install</string>
-    <string name="update_ignore">Ignore</string>
 </resources>
