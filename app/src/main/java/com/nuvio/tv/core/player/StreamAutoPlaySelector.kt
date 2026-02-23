@@ -25,7 +25,9 @@ object StreamAutoPlaySelector {
         installedAddonNames: Set<String>,
         selectedAddons: Set<String>,
         selectedPlugins: Set<String>,
-        preferredBingeGroup: String? = null
+        preferredBingeGroup: String? = null,
+        downstreamMbps: Double? = null,
+        runtimeMinutes: Int? = null
     ): Stream? {
         if (streams.isEmpty()) return null
 
@@ -42,20 +44,28 @@ object StreamAutoPlaySelector {
                 selectedPlugins.isEmpty() || stream.addonName in selectedPlugins
             }
         }
-        if (candidateStreams.isEmpty()) return null
+        val orderedCandidates = if (downstreamMbps != null) {
+            StreamViabilityScorer.rankStreams(candidateStreams, downstreamMbps, runtimeMinutes)
+        } else {
+            candidateStreams
+        }
+        if (orderedCandidates.isEmpty()) return null
         if (mode == StreamAutoPlayMode.MANUAL) return null
 
         val targetBingeGroup = preferredBingeGroup?.trim().orEmpty()
         if (targetBingeGroup.isNotEmpty()) {
-            val bingeGroupMatch = candidateStreams.firstOrNull { stream ->
-                stream.behaviorHints?.bingeGroup == targetBingeGroup && stream.getStreamUrl() != null
+            val bingeGroupMatch = orderedCandidates.firstOrNull { stream ->
+                stream.behaviorHints?.bingeGroup == targetBingeGroup &&
+                    (stream.getStreamUrl() != null || stream.infoHash != null)
             }
             if (bingeGroupMatch != null) return bingeGroupMatch
         }
 
         return when (mode) {
             StreamAutoPlayMode.MANUAL -> null
-            StreamAutoPlayMode.FIRST_STREAM -> candidateStreams.firstOrNull { it.getStreamUrl() != null }
+            StreamAutoPlayMode.FIRST_STREAM -> orderedCandidates.firstOrNull {
+                it.getStreamUrl() != null || it.infoHash != null
+            }
             StreamAutoPlayMode.REGEX_MATCH -> {
                 val pattern = regexPattern.trim()
                 if (pattern.isBlank()) return null
@@ -77,8 +87,8 @@ object StreamAutoPlaySelector {
                 } else null
 
 
-                candidateStreams.firstOrNull { stream ->
-                    val url = stream.getStreamUrl() ?: return@firstOrNull false
+                orderedCandidates.firstOrNull { stream ->
+                    val url = stream.getStreamUrl() ?: stream.infoHash?.let { "infoHash:$it" } ?: return@firstOrNull false
 
                     val searchableText = buildString {
                         append(stream.addonName).append(' ')

@@ -29,12 +29,63 @@ import io.github.peerless2012.ass.media.kt.buildWithAssSupport
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.max
+import kotlin.math.min
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(UnstableApi::class)
 internal fun PlayerRuntimeController.initializePlayer(url: String, headers: Map<String, String>) {
     if (url.isEmpty()) {
-        _uiState.update { it.copy(error = "No stream URL provided", showLoadingOverlay = false) }
+        val infoHash = currentInfoHash
+        if (infoHash.isNullOrBlank()) {
+            _uiState.update {
+                it.copy(
+                    error = "No stream URL provided",
+                    showLoadingOverlay = false,
+                    loadingProgress = 0f
+                )
+            }
+            return
+        }
+
+        scope.launch {
+            try {
+                resetLoadingOverlayForNewStream()
+                _uiState.update { it.copy(error = null, loadingProgress = 0.03f) }
+                val resolution = torrentPlaybackEngine.resolvePlayback(
+                    infoHash = infoHash,
+                    requestedFileIdx = currentTorrentFileIdx,
+                    sources = currentTorrentSources
+                )
+                if (currentTorrentBridgeKey != null && currentTorrentBridgeKey != resolution.bridgeKey) {
+                    torrentPlaybackEngine.unregisterPlayback(currentTorrentBridgeKey)
+                }
+                currentTorrentBridgeKey = resolution.bridgeKey
+                currentTorrentFileIdx = resolution.selectedFileIdx
+                currentStreamUrl = resolution.playbackUrl
+                currentHeaders = emptyMap()
+                _uiState.update {
+                    it.copy(
+                        loadingProgress = if (resolution.totalBytes > 0L) {
+                            (resolution.availableBytes.toDouble() / resolution.totalBytes.toDouble())
+                                .toFloat()
+                                .coerceIn(0f, 0.95f)
+                        } else {
+                            0.2f
+                        }
+                    )
+                }
+                initializePlayer(resolution.playbackUrl, emptyMap())
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        error = e.message ?: "Torrent playback initialization failed",
+                        showLoadingOverlay = false,
+                        loadingProgress = 0f
+                    )
+                }
+            }
+        }
         return
     }
 
@@ -47,24 +98,44 @@ internal fun PlayerRuntimeController.initializePlayer(url: String, headers: Map<
             val useLibass = false // Temporarily disabled for maintenance
             val libassRenderType = playerSettings.libassRenderType.toAssRenderType()
             val bufferSettings = playerSettings.bufferSettings
+            val networkSnapshot = networkProfileProvider.snapshot()
+            val (minBufferFloorMs, maxBufferFloorMs, targetBufferFloorMb) = when (networkSnapshot.tier) {
+                com.nuvio.tv.core.player.NetworkTier.VERY_SLOW -> Triple(50_000, 100_000, 96)
+                com.nuvio.tv.core.player.NetworkTier.SLOW -> Triple(60_000, 130_000, 120)
+                com.nuvio.tv.core.player.NetworkTier.MEDIUM -> Triple(75_000, 180_000, 160)
+                com.nuvio.tv.core.player.NetworkTier.FAST -> Triple(100_000, 260_000, 220)
+                com.nuvio.tv.core.player.NetworkTier.VERY_FAST -> Triple(120_000, 360_000, 300)
+                com.nuvio.tv.core.player.NetworkTier.GIGABIT -> Triple(150_000, 480_000, 420)
+            }
+            val tunedMinBufferMs = max(bufferSettings.minBufferMs, minBufferFloorMs)
+            val tunedMaxBufferMs = max(max(bufferSettings.maxBufferMs, maxBufferFloorMs), tunedMinBufferMs)
+            val tunedPlaybackBufferMs = max(bufferSettings.bufferForPlaybackMs, min(12_000, tunedMinBufferMs / 4))
+            val tunedPlaybackAfterRebufferMs =
+                max(bufferSettings.bufferForPlaybackAfterRebufferMs, min(18_000, tunedMinBufferMs / 3))
+            val tunedTargetBufferMb = max(bufferSettings.targetBufferSizeMb, targetBufferFloorMb)
             val loadControl = DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
-                    bufferSettings.minBufferMs,
-                    bufferSettings.maxBufferMs,
-                    bufferSettings.bufferForPlaybackMs,
-                    bufferSettings.bufferForPlaybackAfterRebufferMs
+                    tunedMinBufferMs,
+                    tunedMaxBufferMs,
+                    tunedPlaybackBufferMs,
+                    tunedPlaybackAfterRebufferMs
                 )
-                .setTargetBufferBytes(bufferSettings.targetBufferSizeMb * 1024 * 1024)
+                .setTargetBufferBytes(tunedTargetBufferMb * 1024 * 1024)
                 .setBackBuffer(
                     bufferSettings.backBufferDurationMs,
                     bufferSettings.backBufferDurationMs > 0
                 )
-                .setPrioritizeTimeOverSizeThresholds(false)
+                .setPrioritizeTimeOverSizeThresholds(true)
                 .build()
 
             mediaSourceFactory.useParallelConnections = playerSettings.useParallelConnections
             mediaSourceFactory.parallelConnectionCount = playerSettings.parallelConnectionCount
             mediaSourceFactory.parallelChunkSizeMb = playerSettings.parallelChunkSizeMb
+
+            if (currentInfoHash.isNullOrBlank()) {
+                torrentPlaybackEngine.unregisterPlayback(currentTorrentBridgeKey)
+                currentTorrentBridgeKey = null
+            }
 
 
             trackSelector = DefaultTrackSelector(context).apply {
@@ -213,10 +284,15 @@ internal fun PlayerRuntimeController.initializePlayer(url: String, headers: Map<
                             lastKnownDuration = playerDuration
                         }
                         val isBuffering = playbackState == Player.STATE_BUFFERING
+                        val loadingProgress = computeLoadingProgress(
+                            durationMs = playerDuration,
+                            bufferedPositionMs = bufferedPosition
+                        )
                         _uiState.update { 
                             it.copy(
                                 isBuffering = isBuffering,
-                                duration = playerDuration.coerceAtLeast(0L)
+                                duration = playerDuration.coerceAtLeast(0L),
+                                loadingProgress = loadingProgress
                             )
                         }
 
@@ -241,6 +317,9 @@ internal fun PlayerRuntimeController.initializePlayer(url: String, headers: Map<
                                     play()
                                 }
                             }
+                            _uiState.update {
+                                it.copy(loadingProgress = it.loadingProgress.coerceAtLeast(0.85f))
+                            }
                             tryApplyPendingResumeProgress(this@apply)
                             _uiState.value.pendingSeekPosition?.let { position ->
                                 seekTo(position)
@@ -252,9 +331,7 @@ internal fun PlayerRuntimeController.initializePlayer(url: String, headers: Map<
                     
                         
                         if (playbackState == Player.STATE_ENDED) {
-                            emitCompletionScrobbleStop(progressPercent = 99.5f)
-                            saveWatchProgress()
-                            resetNextEpisodeCardState(clearEpisode = false)
+                            handlePlaybackCompletion()
                         }
                     }
 
@@ -288,12 +365,35 @@ internal fun PlayerRuntimeController.initializePlayer(url: String, headers: Map<
                         updateAvailableTracks(tracks)
                     }
 
+                    override fun onIsLoadingChanged(isLoading: Boolean) {
+                        if (!hasRenderedFirstFrame) {
+                            _uiState.update {
+                                it.copy(
+                                    isBuffering = isLoading || it.isBuffering,
+                                    loadingProgress = computeLoadingProgress(
+                                        durationMs = duration,
+                                        bufferedPositionMs = bufferedPosition
+                                    )
+                                )
+                            }
+                        }
+                    }
+
                     override fun onRenderedFirstFrame() {
                         hasRenderedFirstFrame = true
-                        _uiState.update { it.copy(showLoadingOverlay = false) }
+                        _uiState.update {
+                            it.copy(
+                                showLoadingOverlay = false,
+                                loadingProgress = 1f
+                            )
+                        }
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
+                        if (shouldTreatErrorAsEndOfStream(error)) {
+                            completePlaybackFromError()
+                            return
+                        }
                         val detailedError = buildString {
                             append(error.message ?: "Playback error")
                             val cause = error.cause
@@ -310,11 +410,15 @@ internal fun PlayerRuntimeController.initializePlayer(url: String, headers: Map<
                             retryCurrentStreamFromStartAfter416()
                             return
                         }
+                        if (attemptAutoFailoverAfterError(detailedError)) {
+                            return
+                        }
                         _uiState.update {
                             it.copy(
                                 error = detailedError,
                                 showLoadingOverlay = false,
-                                showPauseOverlay = false
+                                showPauseOverlay = false,
+                                loadingProgress = 0f
                             )
                         }
                     }
@@ -324,7 +428,8 @@ internal fun PlayerRuntimeController.initializePlayer(url: String, headers: Map<
             _uiState.update {
                 it.copy(
                     error = e.message ?: "Failed to initialize player",
-                    showLoadingOverlay = false
+                    showLoadingOverlay = false,
+                    loadingProgress = 0f
                 )
             }
         }
@@ -335,13 +440,75 @@ internal fun PlayerRuntimeController.resetLoadingOverlayForNewStream() {
     hasRenderedFirstFrame = false
     shouldEnforceAutoplayOnFirstReady = true
     userPausedManually = false
+    hasHandledStreamCompletion = false
     lastKnownDuration = 0L
     _uiState.update { state ->
         state.copy(
             showLoadingOverlay = state.loadingOverlayEnabled,
-            showControls = false
+            showControls = false,
+            loadingProgress = 0f,
+            exitPlayerRequested = false
         )
     }
+}
+
+internal fun PlayerRuntimeController.computeLoadingProgress(
+    durationMs: Long,
+    bufferedPositionMs: Long
+): Float {
+    val playerRatio = if (durationMs > 0L) {
+        (bufferedPositionMs.toDouble() / durationMs.toDouble()).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val torrentRatio = torrentPlaybackEngine.progressForBridgeKey(currentTorrentBridgeKey) ?: 0f
+    return max(playerRatio, torrentRatio).coerceIn(0f, 1f)
+}
+
+internal fun PlayerRuntimeController.shouldTreatErrorAsEndOfStream(error: PlaybackException): Boolean {
+    val player = _exoPlayer ?: return false
+    val duration = (player.duration.takeIf { it > 0 } ?: lastKnownDuration).coerceAtLeast(0L)
+    if (duration <= 0L) return false
+    val remaining = (duration - player.currentPosition).coerceAtLeast(0L)
+    val nearEnd = remaining <= 15_000L || remaining <= (duration * 0.035f).toLong()
+    if (!nearEnd) return false
+    return error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
+        error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
+}
+
+internal fun PlayerRuntimeController.completePlaybackFromError() {
+    handlePlaybackCompletion()
+}
+
+internal fun PlayerRuntimeController.handlePlaybackCompletion() {
+    if (hasHandledStreamCompletion) return
+    hasHandledStreamCompletion = true
+
+    val player = _exoPlayer
+    val duration = (player?.duration?.takeIf { it > 0L } ?: lastKnownDuration).coerceAtLeast(0L)
+    if (duration > 0L) {
+        saveWatchProgressInternal(position = duration, duration = duration)
+    } else {
+        saveWatchProgress()
+    }
+    emitCompletionScrobbleStop(progressPercent = 99.5f)
+    _uiState.update {
+        it.copy(
+            error = null,
+            isPlaying = false,
+            isBuffering = false,
+            showLoadingOverlay = false,
+            showPauseOverlay = false,
+            loadingProgress = 1f
+        )
+    }
+    resetNextEpisodeCardState(clearEpisode = false)
+    if (streamAutoPlayNextEpisodeEnabledSetting && nextEpisodeVideo != null) {
+        playNextEpisode()
+        return
+    }
+    _uiState.update { it.copy(exitPlayerRequested = true) }
 }
 
 private class SubtitleOffsetRenderersFactory(

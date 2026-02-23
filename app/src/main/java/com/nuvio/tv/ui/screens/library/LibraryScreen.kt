@@ -70,16 +70,7 @@ import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.theme.NuvioColors
 import com.nuvio.tv.ui.theme.NuvioTheme
-import com.nuvio.tv.ui.util.formatAddonTypeLabel
 import kotlinx.coroutines.delay
-import androidx.compose.ui.res.stringResource
-import com.nuvio.tv.R
-
-@Composable
-private fun localizedTypeLabel(key: String): String = when (key) {
-    LibraryTypeTab.ALL_KEY -> stringResource(R.string.library_type_all)
-    else -> formatAddonTypeLabel(key)
-}
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -135,7 +126,7 @@ fun LibraryScreen(
             ) {
                 LoadingIndicator()
                 Text(
-                    text = "Sincronizando biblioteca de Trakt...",
+                    text = "Syncing Trakt library...",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioColors.TextSecondary
                 )
@@ -160,14 +151,14 @@ fun LibraryScreen(
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Biblioteca",
+                    text = "Library",
                     style = MaterialTheme.typography.headlineMedium,
                     color = if (showBuiltInHeader) NuvioColors.TextPrimary else Color.Transparent,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.5.sp
                 )
                 Text(
-                    text = if (uiState.sourceMode == LibrarySourceMode.TRAKT) "TRAKT" else stringResource(R.string.library_source_local),
+                    text = if (uiState.sourceMode == LibrarySourceMode.TRAKT) "TRAKT" else "LOCAL",
                     style = MaterialTheme.typography.labelLarge,
                     color = if (showBuiltInHeader) NuvioColors.TextTertiary else Color.Transparent,
                     fontWeight = FontWeight.Medium,
@@ -181,10 +172,8 @@ fun LibraryScreen(
                 sourceMode = uiState.sourceMode,
                 listTabs = uiState.listTabs,
                 typeTabs = uiState.availableTypeTabs,
-                sortOptions = uiState.availableSortOptions,
                 selectedListKey = uiState.selectedListKey,
                 selectedTypeTab = uiState.selectedTypeTab,
-                selectedSortOption = uiState.selectedSortOption,
                 primaryFocusRequester = primaryFocusRequester,
                 expandedPicker = expandedPicker,
                 onExpandedChange = { picker, shouldExpand ->
@@ -196,10 +185,6 @@ fun LibraryScreen(
                 },
                 onSelectType = { type ->
                     viewModel.onSelectTypeTab(type)
-                    expandedPicker = null
-                },
-                onSelectSort = { sort ->
-                    viewModel.onSelectSortOption(sort)
                     expandedPicker = null
                 }
             )
@@ -218,14 +203,14 @@ fun LibraryScreen(
 
         item {
             if (uiState.visibleItems.isEmpty()) {
-                val selectedTypeLabel = uiState.selectedTypeTab?.label?.lowercase() ?: "elementos"
+                val selectedTypeLabel = uiState.selectedTypeTab?.label?.lowercase() ?: "items"
                 val title = when (uiState.sourceMode) {
-                    LibrarySourceMode.LOCAL -> "Aún no hay $selectedTypeLabel"
-                    LibrarySourceMode.TRAKT -> "No hay $selectedTypeLabel en esta lista"
+                    LibrarySourceMode.LOCAL -> "No $selectedTypeLabel yet"
+                    LibrarySourceMode.TRAKT -> "No $selectedTypeLabel in this list"
                 }
                 val subtitle = when (uiState.sourceMode) {
-                    LibrarySourceMode.LOCAL -> "Empieza a guardar tus favoritos para verlos aquí"
-                    LibrarySourceMode.TRAKT -> "Usa el botón + en los detalles para añadir elementos"
+                    LibrarySourceMode.LOCAL -> "Start saving your favorites to see them here"
+                    LibrarySourceMode.TRAKT -> "Use + in details to add items to watchlist or lists"
                 }
                 EmptyScreenState(
                     title = title,
@@ -323,19 +308,16 @@ private fun LibrarySelectorsRow(
     sourceMode: LibrarySourceMode,
     listTabs: List<LibraryListTab>,
     typeTabs: List<LibraryTypeTab>,
-    sortOptions: List<LibrarySortOption>,
     selectedListKey: String?,
     selectedTypeTab: LibraryTypeTab?,
-    selectedSortOption: LibrarySortOption,
     primaryFocusRequester: FocusRequester,
     expandedPicker: String?,
     onExpandedChange: (String, Boolean) -> Unit,
     onSelectList: (String) -> Unit,
-    onSelectType: (LibraryTypeTab) -> Unit,
-    onSelectSort: (LibrarySortOption) -> Unit
+    onSelectType: (LibraryTypeTab) -> Unit
 ) {
-    val selectedListLabel = listTabs.firstOrNull { it.key == selectedListKey }?.title ?: "Seleccionar"
-    val selectedTypeLabel = selectedTypeTab?.label ?: "Todos"
+    val selectedListLabel = listTabs.firstOrNull { it.key == selectedListKey }?.title ?: "Select"
+    val selectedTypeLabel = selectedTypeTab?.label ?: "All"
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -347,7 +329,7 @@ private fun LibrarySelectorsRow(
                     .weight(1f)
                     .padding(start = 48.dp)
                     .focusRequester(primaryFocusRequester),
-                title = "Lista",
+                title = "List",
                 value = selectedListLabel,
                 expanded = expandedPicker == "list",
                 options = listTabs.map { LibraryOption(it.title, it.key) },
@@ -358,38 +340,24 @@ private fun LibrarySelectorsRow(
 
         LibraryDropdownPicker(
             modifier = if (sourceMode == LibrarySourceMode.TRAKT) {
-                Modifier.weight(1f)
+                Modifier
+                    .weight(1f)
+                    .padding(end = 48.dp)
             } else {
                 Modifier
                     .width(420.dp)
                     .padding(start = 48.dp, end = 48.dp)
                     .focusRequester(primaryFocusRequester)
             },
-            title = "Tipo",
+            title = "Type",
             value = selectedTypeLabel,
             expanded = expandedPicker == "type",
-            options = typeTabs.map { LibraryOption(localizedTypeLabel(it.key), it.key) },
+            options = typeTabs.map { LibraryOption(it.label, it.key) },
             onExpandedChange = { onExpandedChange("type", it) },
             onSelect = { option ->
                 typeTabs.firstOrNull { it.key == option.value }?.let(onSelectType)
             }
         )
-
-        if (sourceMode == LibrarySourceMode.TRAKT) {
-            LibraryDropdownPicker(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 48.dp),
-                title = stringResource(R.string.library_filter_sort),
-                value = selectedSortLabel,
-                expanded = expandedPicker == "sort",
-                options = sortOptions.map { LibraryOption(it.label, it.key) },
-                onExpandedChange = { onExpandedChange("sort", it) },
-                onSelect = { option ->
-                    sortOptions.firstOrNull { it.key == option.value }?.let(onSelectSort)
-                }
-            )
-        }
     }
 }
 
@@ -459,7 +427,7 @@ private fun LibraryDropdownPicker(
                     )
                     Icon(
                         imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (expanded) "Contraer $title" else "Expandir $title",
+                        contentDescription = if (expanded) "Collapse $title" else "Expand $title",
                         tint = if (isFocused) NuvioColors.FocusRing else NuvioColors.TextSecondary
                     )
                 }
@@ -526,7 +494,7 @@ private fun LibraryActionsRow(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text("Gestionar listas")
+            Text("Manage Lists")
         }
         Button(
             onClick = onRefresh,
@@ -536,7 +504,7 @@ private fun LibraryActionsRow(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text(if (isSyncing) "Sincronizando..." else "Sincronizar")
+            Text(if (isSyncing) "Syncing..." else "Sync")
         }
     }
 }
@@ -578,7 +546,7 @@ private fun ManageListsDialog(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    text = "Gestionar listas de Trakt",
+                    text = "Manage Trakt Lists",
                     style = MaterialTheme.typography.titleLarge,
                     color = NuvioColors.TextPrimary
                 )
@@ -593,7 +561,7 @@ private fun ManageListsDialog(
 
                 if (personalTabs.isEmpty()) {
                     Text(
-                        text = "Aún no hay listas personales.",
+                        text = "No personal lists yet.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = NuvioTheme.extendedColors.textSecondary
                     )
@@ -639,7 +607,7 @@ private fun ManageListsDialog(
                             containerColor = NuvioColors.BackgroundCard,
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text("Crear") }
+                    ) { Text("Create") }
                     Button(
                         onClick = onEdit,
                         enabled = !pending && selectedKey != null,
@@ -647,7 +615,7 @@ private fun ManageListsDialog(
                             containerColor = NuvioColors.BackgroundCard,
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text("Editar") }
+                    ) { Text("Edit") }
                     Button(
                         onClick = onMoveUp,
                         enabled = !pending && selectedKey != null,
@@ -655,7 +623,7 @@ private fun ManageListsDialog(
                             containerColor = NuvioColors.BackgroundCard,
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text("Subir") }
+                    ) { Text("Move Up") }
                     Button(
                         onClick = onMoveDown,
                         enabled = !pending && selectedKey != null,
@@ -663,7 +631,7 @@ private fun ManageListsDialog(
                             containerColor = NuvioColors.BackgroundCard,
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text("Bajar") }
+                    ) { Text("Move Down") }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -674,7 +642,7 @@ private fun ManageListsDialog(
                             containerColor = Color(0xFF4A2323),
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text("Eliminar") }
+                    ) { Text("Delete") }
                     Button(
                         onClick = onDismiss,
                         enabled = !pending,
@@ -683,7 +651,7 @@ private fun ManageListsDialog(
                             containerColor = NuvioColors.BackgroundCard,
                             contentColor = NuvioColors.TextPrimary
                         )
-                    ) { Text("Cerrar") }
+                    ) { Text("Close") }
                 }
             }
         }
@@ -719,7 +687,7 @@ private fun ListEditorDialog(
 
     NuvioDialog(
         onDismiss = onCancel,
-        title = if (state.mode == LibraryListEditorState.Mode.CREATE) "Crear lista" else "Editar lista",
+        title = if (state.mode == LibraryListEditorState.Mode.CREATE) "Create List" else "Edit List",
         width = 560.dp
     ) {
         androidx.compose.material3.OutlinedTextField(
@@ -753,7 +721,7 @@ private fun ListEditorDialog(
                     keyboardController?.hide()
                 }
             ),
-            label = { androidx.compose.material3.Text("Nombre") },
+            label = { androidx.compose.material3.Text("Name") },
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedTextColor = NuvioColors.TextPrimary,
                 unfocusedTextColor = NuvioColors.TextPrimary,
@@ -791,7 +759,7 @@ private fun ListEditorDialog(
             readOnly = !descriptionEditing,
             minLines = 3,
             maxLines = 5,
-            label = { androidx.compose.material3.Text("Descripción") },
+            label = { androidx.compose.material3.Text("Description") },
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedTextColor = NuvioColors.TextPrimary,
                 unfocusedTextColor = NuvioColors.TextPrimary,
@@ -806,7 +774,7 @@ private fun ListEditorDialog(
         )
 
         Text(
-            text = "Privacidad",
+            text = "Privacy",
             style = MaterialTheme.typography.bodyMedium,
             color = NuvioTheme.extendedColors.textSecondary
         )
@@ -814,12 +782,6 @@ private fun ListEditorDialog(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(TraktListPrivacy.entries.toList(), key = { it.name }) { privacy ->
                 val selected = privacy == state.privacy
-                val labelTraducida = when(privacy.apiValue.lowercase()) {
-                    "private" -> "Privada"
-                    "public" -> "Pública"
-                    "friends" -> "Amigos"
-                    else -> privacy.apiValue.replaceFirstChar { it.uppercase() }
-                }
                 Button(
                     onClick = { onPrivacyChanged(privacy) },
                     enabled = !pending,
@@ -828,7 +790,7 @@ private fun ListEditorDialog(
                         contentColor = NuvioColors.TextPrimary
                     )
                 ) {
-                    Text(labelTraducida)
+                    Text(privacy.apiValue.replaceFirstChar { it.uppercase() })
                 }
             }
         }
@@ -842,7 +804,7 @@ private fun ListEditorDialog(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text(if (pending) "Guardando..." else "Guardar")
+            Text(if (pending) "Saving..." else "Save")
         }
     }
 }
@@ -856,8 +818,8 @@ private fun ConfirmDeleteDialog(
 ) {
     NuvioDialog(
         onDismiss = onCancel,
-        title = "¿Eliminar esta lista?",
-        subtitle = "Esto elimina la lista y todos sus elementos de Trakt.",
+        title = "Delete this list?",
+        subtitle = "This removes the list and all list items from Trakt.",
         width = 420.dp
     ) {
         Button(
@@ -869,7 +831,7 @@ private fun ConfirmDeleteDialog(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text("Eliminar")
+            Text("Delete")
         }
     }
 }

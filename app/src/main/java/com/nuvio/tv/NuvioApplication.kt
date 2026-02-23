@@ -1,6 +1,7 @@
 package com.nuvio.tv
 
 import android.app.Application
+import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.Constraints
@@ -43,10 +44,6 @@ class NuvioApplication : Application(), ImageLoaderFactory, Configuration.Provid
         initializeTvRecommendations()
     }
 
-    override fun onCreate() {
-        super.onCreate()
-    }
-
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)
             .memoryCache {
@@ -75,7 +72,8 @@ class NuvioApplication : Application(), ImageLoaderFactory, Configuration.Provid
         appScope.launch {
             try {
                 tvRecommendationManager.initializeChannels()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e("NuvioApplication", "TV recommendation init failed", e)
             }
         }
 

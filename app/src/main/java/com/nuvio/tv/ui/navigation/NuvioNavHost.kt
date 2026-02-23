@@ -131,8 +131,7 @@ fun NuvioNavHost(
                             year = null,
                             contentId = item.progress.contentId,
                             contentName = item.progress.name,
-                            runtime = null,
-                            returnToDetailOnBack = item.progress.contentType.equals("series", ignoreCase = true)
+                            runtime = null
                         )
                         is ContinueWatchingItem.NextUp -> Screen.Stream.createRoute(
                             videoId = item.info.videoId,
@@ -148,8 +147,7 @@ fun NuvioNavHost(
                             year = null,
                             contentId = item.info.contentId,
                             contentName = item.info.name,
-                            runtime = null,
-                            returnToDetailOnBack = item.info.contentType.equals("series", ignoreCase = true)
+                            runtime = null
                         )
                     }
                     navController.navigate(route)
@@ -169,23 +167,10 @@ fun NuvioNavHost(
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
-                },
-                navArgument("returnFocusSeason") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-                navArgument("returnFocusEpisode") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
                 }
             )
         ) { backStackEntry ->
-            val detailArgs = backStackEntry.arguments
             MetaDetailsScreen(
-                returnFocusSeason = detailArgs?.getString("returnFocusSeason")?.toIntOrNull(),
-                returnFocusEpisode = detailArgs?.getString("returnFocusEpisode")?.toIntOrNull(),
                 onBackPress = { navController.popBackStack() },
                 onNavigateToCastDetail = { personId, personName, preferCrew ->
                     navController.navigate(Screen.CastDetail.createRoute(personId, personName, preferCrew))
@@ -210,6 +195,27 @@ fun NuvioNavHost(
                             contentId = contentId,
                             contentName = title,
                             runtime = runtime
+                        )
+                    )
+                },
+                onSelectSourceClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime ->
+                    navController.navigate(
+                        Screen.Stream.createRoute(
+                            videoId = videoId,
+                            contentType = contentType,
+                            title = title,
+                            poster = poster,
+                            backdrop = backdrop,
+                            logo = logo,
+                            season = season,
+                            episode = episode,
+                            episodeName = episodeName,
+                            genres = genres,
+                            year = year,
+                            contentId = contentId,
+                            contentName = title,
+                            runtime = runtime,
+                            manualSelection = true
                         )
                     )
                 }
@@ -281,48 +287,16 @@ fun NuvioNavHost(
                     type = NavType.StringType
                     nullable = true
                     defaultValue = "false"
-                },
-                navArgument("returnToDetailOnBack") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = "false"
                 }
             )
-        ) { backStackEntry ->
-            val streamArgs = backStackEntry.arguments
-            val returnToDetailOnBack = streamArgs
-                ?.getString("returnToDetailOnBack")
-                ?.toBooleanStrictOrNull() == true
+        ) {
             StreamScreen(
-                onBackPress = {
-                    val streamContentType = streamArgs?.getString("contentType").orEmpty()
-                    val streamContentId = streamArgs?.getString("contentId").orEmpty()
-                    if (
-                        returnToDetailOnBack &&
-                        streamContentType.equals("series", ignoreCase = true) &&
-                        streamContentId.isNotBlank()
-                    ) {
-                        navController.navigate(
-                            Screen.Detail.createRoute(
-                                itemId = streamContentId,
-                                itemType = streamContentType,
-                                addonBaseUrl = null,
-                                returnFocusSeason = streamArgs?.getString("season")?.toIntOrNull(),
-                                returnFocusEpisode = streamArgs?.getString("episode")?.toIntOrNull()
-                            )
-                        ) {
-                            popUpTo(Screen.Stream.route) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    } else {
-                        navController.popBackStack()
-                    }
-                },
+                onBackPress = { navController.popBackStack() },
                 onStreamSelected = { playbackInfo ->
-                    playbackInfo.url?.let { url ->
+                    if (!playbackInfo.url.isNullOrBlank() || !playbackInfo.infoHash.isNullOrBlank()) {
                         navController.navigate(
                             Screen.Player.createRoute(
-                                streamUrl = url,
+                                streamUrl = playbackInfo.url,
                                 title = playbackInfo.title,
                                 streamName = playbackInfo.streamName,
                                 year = playbackInfo.year,
@@ -337,20 +311,21 @@ fun NuvioNavHost(
                                 season = playbackInfo.season,
                                 episode = playbackInfo.episode,
                                 episodeTitle = playbackInfo.episodeTitle,
-                                bingeGroup = playbackInfo.bingeGroup,
                                 rememberedAudioLanguage = playbackInfo.rememberedAudioLanguage,
                                 rememberedAudioName = playbackInfo.rememberedAudioName,
-                                autoPlayNav = false,
-                                returnToDetailOnBack = returnToDetailOnBack
+                                infoHash = playbackInfo.infoHash,
+                                fileIdx = playbackInfo.fileIdx,
+                                sources = playbackInfo.sources,
+                                autoPlayNav = false
                             )
                         )
                     }
                 },
                 onAutoPlayResolved = { playbackInfo ->
-                    playbackInfo.url?.let { url ->
+                    if (!playbackInfo.url.isNullOrBlank() || !playbackInfo.infoHash.isNullOrBlank()) {
                         navController.navigate(
                             Screen.Player.createRoute(
-                                streamUrl = url,
+                                streamUrl = playbackInfo.url,
                                 title = playbackInfo.title,
                                 streamName = playbackInfo.streamName,
                                 year = playbackInfo.year,
@@ -365,11 +340,12 @@ fun NuvioNavHost(
                                 season = playbackInfo.season,
                                 episode = playbackInfo.episode,
                                 episodeTitle = playbackInfo.episodeTitle,
-                                bingeGroup = playbackInfo.bingeGroup,
                                 rememberedAudioLanguage = playbackInfo.rememberedAudioLanguage,
                                 rememberedAudioName = playbackInfo.rememberedAudioName,
-                                autoPlayNav = true,
-                                returnToDetailOnBack = returnToDetailOnBack
+                                infoHash = playbackInfo.infoHash,
+                                fileIdx = playbackInfo.fileIdx,
+                                sources = playbackInfo.sources,
+                                autoPlayNav = true
                             )
                         ) {
                             popUpTo(Screen.Stream.route) { inclusive = true }
@@ -449,11 +425,6 @@ fun NuvioNavHost(
                     nullable = true
                     defaultValue = null
                 },
-                navArgument("bingeGroup") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
                 navArgument("rememberedAudioLanguage") {
                     type = NavType.StringType
                     nullable = true
@@ -464,12 +435,22 @@ fun NuvioNavHost(
                     nullable = true
                     defaultValue = null
                 },
-                navArgument("autoPlayNav") {
+                navArgument("infoHash") {
                     type = NavType.StringType
                     nullable = true
-                    defaultValue = "false"
+                    defaultValue = null
                 },
-                navArgument("returnToDetailOnBack") {
+                navArgument("fileIdx") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("sources") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("autoPlayNav") {
                     type = NavType.StringType
                     nullable = true
                     defaultValue = "false"
@@ -480,31 +461,7 @@ fun NuvioNavHost(
                 onBackPress = {
                     val returnedToStream = navController.popBackStack(Screen.Stream.route, inclusive = false)
                     if (!returnedToStream) {
-                        val args = backStackEntry.arguments
-                        val returnToDetailOnBack = args?.getString("returnToDetailOnBack")
-                            ?.toBooleanStrictOrNull() == true
-                        val contentType = args?.getString("contentType").orEmpty()
-                        val contentId = args?.getString("contentId").orEmpty()
-                        if (
-                            returnToDetailOnBack &&
-                            contentType.equals("series", ignoreCase = true) &&
-                            contentId.isNotBlank()
-                        ) {
-                            navController.navigate(
-                                Screen.Detail.createRoute(
-                                    itemId = contentId,
-                                    itemType = contentType,
-                                    addonBaseUrl = null,
-                                    returnFocusSeason = args?.getString("season")?.toIntOrNull(),
-                                    returnFocusEpisode = args?.getString("episode")?.toIntOrNull()
-                                )
-                            ) {
-                                popUpTo(Screen.Player.route) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        } else {
-                            navController.popBackStack()
-                        }
+                        navController.popBackStack()
                     }
                 },
                 onPlaybackErrorBack = {
@@ -533,9 +490,7 @@ fun NuvioNavHost(
                                 contentId = args?.getString("contentId"),
                                 contentName = args?.getString("contentName"),
                                 runtime = null,
-                                manualSelection = true,
-                                returnToDetailOnBack = args?.getString("returnToDetailOnBack")
-                                    ?.toBooleanStrictOrNull() == true
+                                manualSelection = true
                             )
 
                             navController.navigate(route) {

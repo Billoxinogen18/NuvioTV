@@ -18,11 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -35,9 +33,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import com.nuvio.tv.R
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyRow
@@ -60,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import java.util.concurrent.TimeUnit
 
@@ -80,30 +77,19 @@ fun ContinueWatchingSection(
 ) {
     if (items.isEmpty()) return
 
-    val itemFocusRequester = remember { FocusRequester() }
     val focusRequesters = remember(items.size) { List(items.size) { FocusRequester() } }
-    var lastFocusedIndex by remember { mutableIntStateOf(-1) }
-    var lastRequestedFocusIndex by remember { mutableIntStateOf(-1) }
+    var lastFocusedIndex by remember { mutableStateOf(-1) }
     var pendingFocusIndex by remember { mutableStateOf<Int?>(null) }
     var optionsItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
     
     val listState = rememberLazyListState()
 
-    // Restore focus to specific item if requested
-    LaunchedEffect(focusedItemIndex, items) {
-        if (focusedItemIndex >= 0 && focusedItemIndex < items.size) {
-            if (lastRequestedFocusIndex == focusedItemIndex) return@LaunchedEffect
-            var focused = false
-            for (attempt in 0 until 3) {
-                withFrameNanos { }
-                focused = runCatching { itemFocusRequester.requestFocus() }.isSuccess
-                if (focused) break
-            }
-            if (focused) {
-                lastRequestedFocusIndex = focusedItemIndex
-            }
-        } else {
-            lastRequestedFocusIndex = -1
+    // Restore focus to the requested item deterministically when returning to home.
+    LaunchedEffect(focusedItemIndex, items.size) {
+        if (focusedItemIndex in items.indices) {
+            runCatching { listState.scrollToItem(focusedItemIndex) }
+            repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+            runCatching { focusRequesters[focusedItemIndex].requestFocus() }
         }
     }
 
@@ -116,7 +102,7 @@ fun ContinueWatchingSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringResource(R.string.continue_watching),
+                text = "Continue Watching",
                 style = MaterialTheme.typography.headlineMedium,
                 color = NuvioColors.TextPrimary
             )
@@ -132,18 +118,16 @@ fun ContinueWatchingSection(
         ) {
             itemsIndexed(
                 items = items,
-                key = { _, progress ->
+                key = { index, progress ->
                     when (progress) {
-                        is ContinueWatchingItem.InProgress ->
-                            "cw_${progress.progress.contentId}_${progress.progress.videoId}_${progress.progress.season ?: -1}_${progress.progress.episode ?: -1}"
-                        is ContinueWatchingItem.NextUp ->
-                            "nextup_${progress.info.contentId}_${progress.info.videoId}_${progress.info.season}_${progress.info.episode}"
+                        is ContinueWatchingItem.InProgress -> "cw_${progress.progress.videoId}_$index"
+                        is ContinueWatchingItem.NextUp -> "nextup_${progress.info.videoId}_$index"
                     }
                 }
             ) { index, progress ->
                 val focusModifier = when {
                     pendingFocusIndex == index && index < focusRequesters.size -> Modifier.focusRequester(focusRequesters[index])
-                    index == focusedItemIndex -> Modifier.focusRequester(itemFocusRequester)
+                    index == focusedItemIndex && index < focusRequesters.size -> Modifier.focusRequester(focusRequesters[index])
                     else -> Modifier
                 }
 
@@ -153,7 +137,7 @@ fun ContinueWatchingSection(
                     onLongPress = { optionsItem = progress },
                     modifier = Modifier
                         .onFocusChanged { focusState ->
-                            if (focusState.isFocused && lastFocusedIndex != index) {
+                            if (focusState.isFocused) {
                                 lastFocusedIndex = index
                                 onItemFocused(index)
                             }
@@ -185,15 +169,8 @@ fun ContinueWatchingSection(
     LaunchedEffect(items.size, pendingFocusIndex) {
         val target = pendingFocusIndex
         if (target != null && target >= 0 && target < focusRequesters.size) {
-            var focused = false
-            for (attempt in 0 until 3) {
-                withFrameNanos { }
-                focused = runCatching { focusRequesters[target].requestFocus() }.isSuccess
-                if (focused) break
-            }
-            if (focused) {
-                lastRequestedFocusIndex = target
-            }
+            delay(100)
+            runCatching { focusRequesters[target].requestFocus() }
             pendingFocusIndex = null
         }
     }
@@ -215,23 +192,12 @@ fun ContinueWatchingCard(
     val progress = (item as? ContinueWatchingItem.InProgress)?.progress
     val nextUp = (item as? ContinueWatchingItem.NextUp)?.info
     val episodeStr = progress?.episodeDisplayString ?: nextUp?.let { "S${it.season}E${it.episode}" }
-    val strAirsDate = stringResource(R.string.cw_airs_date, nextUp?.airDateLabel ?: "")
-    val strUpcoming = stringResource(R.string.cw_upcoming)
-    val strNextUp = stringResource(R.string.cw_next_up)
-    val strResume = stringResource(R.string.cw_resume)
-    val nextUpBadgeText = nextUp?.let { info ->
-        if (!info.hasAired) {
-            info.airDateLabel?.let { strAirsDate } ?: strUpcoming
-        } else {
-            strNextUp
-        }
-    }
     val remainingText = progress?.let {
         remember(it.position, it.duration, it.progressPercent) {
             when {
                 it.duration > 0L -> formatRemainingTime(it.remainingTime)
                 it.progressPercent != null -> "${it.progressPercent.toInt().coerceIn(0, 100)}% watched"
-                else -> strResume
+                else -> "Resume"
             }
         }
     }
@@ -242,31 +208,12 @@ fun ContinueWatchingCard(
     val badgeText = if (BuildConfig.IS_DEBUG_BUILD && watchedPercentText != null) {
         remainingText?.let { "$it · $watchedPercentText" } ?: watchedPercentText
     } else {
-        remainingText ?: nextUpBadgeText ?: strNextUp
+        remainingText ?: "Next Up"
     }
     val progressFraction = progress?.progressPercentage ?: 0f
-    val imageModel = when {
-        nextUp != null && !nextUp.hasAired -> firstNonBlank(
-            nextUp.backdrop,
-            nextUp.poster,
-            nextUp.thumbnail,
-            progress?.backdrop,
-            progress?.poster
-        )
-        else -> firstNonBlank(
-            nextUp?.thumbnail,
-            progress?.backdrop,
-            progress?.poster,
-            nextUp?.backdrop,
-            nextUp?.poster
-        )
-    }
+    val imageModel = nextUp?.thumbnail ?: progress?.backdrop ?: progress?.poster ?: nextUp?.backdrop ?: nextUp?.poster
     val titleText = progress?.name ?: nextUp?.name.orEmpty()
-    val episodeTitle = when {
-        progress != null -> progress.episodeTitle
-        nextUp != null && !nextUp.hasAired -> nextUp.episodeTitle ?: nextUp.airDateLabel?.let { stringResource(R.string.cw_airs_date, it) }
-        else -> nextUp?.episodeTitle
-    }
+    val episodeTitle = progress?.episodeTitle ?: nextUp?.episodeTitle
     val context = LocalContext.current
     val density = LocalDensity.current
     val requestWidthPx = remember(cardWidth, density) {
@@ -349,16 +296,12 @@ fun ContinueWatchingCard(
                     .clip(CwClipShape)
             ) {
                 // Background image with size hints for efficient decoding
-                if (imageModel.isNullOrBlank()) {
-                    MonochromePosterPlaceholder()
-                } else {
-                    AsyncImage(
-                        model = imageRequest,
-                        contentDescription = titleText,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                }
+                AsyncImage(
+                    model = imageRequest,
+                    contentDescription = titleText,
+                     modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
 
                 // Gradient overlay for text readability
                 Box(
@@ -460,7 +403,7 @@ fun ContinueWatchingOptionsDialog(
     NuvioDialog(
         onDismiss = onDismiss,
         title = title,
-        subtitle = stringResource(R.string.cw_dialog_subtitle)
+        subtitle = "Choose what you want to do with this item."
     ) {
         Button(
             onClick = onDetails,
@@ -472,7 +415,7 @@ fun ContinueWatchingOptionsDialog(
                 contentColor = NuvioColors.TextPrimary
             )
         ) {
-            Text(stringResource(R.string.cw_action_go_to_details))
+            Text("Go to details")
         }
 
         Button(
@@ -483,7 +426,7 @@ fun ContinueWatchingOptionsDialog(
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(R.string.cw_action_remove))
+            Text("Remove")
         }
     }
 }
@@ -492,10 +435,6 @@ private fun isSelectKey(keyCode: Int): Boolean {
     return keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
         keyCode == AndroidKeyEvent.KEYCODE_ENTER ||
         keyCode == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
-}
-
-private fun firstNonBlank(vararg candidates: String?): String? {
-    return candidates.firstOrNull { !it.isNullOrBlank() }?.trim()
 }
 
 internal fun formatRemainingTime(remainingMs: Long): String {

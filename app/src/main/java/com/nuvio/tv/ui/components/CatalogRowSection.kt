@@ -22,11 +22,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -36,9 +37,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.style.TextOverflow
-import com.nuvio.tv.R
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
@@ -50,7 +50,8 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.theme.NuvioColors
-import com.nuvio.tv.ui.util.formatAddonTypeLabel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -68,9 +69,11 @@ fun CatalogRowSection(
     focusedPosterBackdropTrailerMuted: Boolean = true,
     trailerPreviewUrls: Map<String, String> = emptyMap(),
     onRequestTrailerPreview: (MetaPreview) -> Unit = {},
-    onFocus: (MetaPreview) -> Unit = {},
+    onItemFocus: (MetaPreview) -> Unit = {},
     modifier: Modifier = Modifier,
     enableRowFocusRestorer: Boolean = true,
+    showSeeAllCard: Boolean = true,
+    anchorFocusedItemToStart: Boolean = false,
     initialScrollIndex: Int = 0,
     focusedItemIndex: Int = -1,
     onItemFocused: (itemIndex: Int) -> Unit = {},
@@ -80,34 +83,31 @@ fun CatalogRowSection(
 ) {
     val seeAllCardShape = RoundedCornerShape(posterCardStyle.cornerRadius)
     val currentOnItemFocused by rememberUpdatedState(onItemFocused)
-    val currentOnItemFocus by rememberUpdatedState(onItemFocus)
 
     val internalRowFocusRequester = remember { FocusRequester() }
     val resolvedRowFocusRequester = rowFocusRequester ?: internalRowFocusRequester
     val itemFocusRequestersById = remember { mutableMapOf<String, FocusRequester>() }
-    var lastRequestedFocusItemId by remember { mutableStateOf<String?>(null) }
-    var lastFocusedItemIndex by remember { mutableIntStateOf(-1) }
-    
+    val motionScope = rememberCoroutineScope()
+    var anchorScrollJob by remember(catalogRow.addonBaseUrl, catalogRow.addonId, catalogRow.apiType, catalogRow.catalogId) {
+        mutableStateOf<Job?>(null)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            anchorScrollJob?.cancel()
+        }
+    }
     LaunchedEffect(catalogRow.items) {
         val validIds = catalogRow.items.mapTo(mutableSetOf()) { it.id }
         itemFocusRequestersById.keys.retainAll(validIds)
-        if (lastRequestedFocusItemId !in validIds) {
-            lastRequestedFocusItemId = null
-        }
     }
 
     LaunchedEffect(focusedItemIndex, catalogRow.items) {
         if (focusedItemIndex >= 0 && focusedItemIndex < catalogRow.items.size) {
             val targetItemId = catalogRow.items[focusedItemIndex].id
-            if (lastRequestedFocusItemId == targetItemId) return@LaunchedEffect
             val requester = itemFocusRequestersById.getOrPut(targetItemId) { FocusRequester() }
             repeat(2) { withFrameNanos { } }
-            val focused = runCatching { requester.requestFocus() }.isSuccess
-            if (focused) {
-                lastRequestedFocusItemId = targetItemId
-            }
-        } else {
-            lastRequestedFocusItemId = null
+            runCatching { requester.requestFocus() }
         }
     }
 
@@ -117,14 +117,13 @@ fun CatalogRowSection(
         Modifier
     }
 
-    val typeLabel = remember(catalogRow.rawType, catalogRow.apiType) {
-        formatAddonTypeLabel(
-            catalogRow.rawType.takeIf { it.isNotBlank() } ?: catalogRow.apiType
-        )
-    }
-    val catalogTitle = remember(catalogRow.catalogName, typeLabel, showCatalogTypeSuffix) {
+    val catalogTitle = remember(catalogRow.catalogName, catalogRow.apiType, showCatalogTypeSuffix) {
         val formattedName = catalogRow.catalogName.replaceFirstChar { it.uppercase() }
-        if (showCatalogTypeSuffix && typeLabel.isNotEmpty()) "$formattedName - $typeLabel" else formattedName
+        if (showCatalogTypeSuffix) {
+            "$formattedName - ${catalogRow.apiType.replaceFirstChar { it.uppercase() }}"
+        } else {
+            formattedName
+        }
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -145,7 +144,7 @@ fun CatalogRowSection(
                 )
                 if (showAddonName) {
                     Text(
-                        text = "de ${catalogRow.addonName}",
+                        text = "from ${catalogRow.addonName}",
                         style = MaterialTheme.typography.labelMedium,
                         color = NuvioColors.TextTertiary
                     )
@@ -180,7 +179,7 @@ fun CatalogRowSection(
             itemsIndexed(
                 items = catalogRow.items,
                 key = { _, item ->
-                    "${catalogRow.addonId}_${catalogRow.apiType}_${catalogRow.catalogId}_${item.id}"
+                    "${catalogRow.addonId}_${catalogRow.type}_${catalogRow.catalogId}_${item.id}"
                 },
                 contentType = { _, _ -> "content_card" }
             ) { index, item ->
@@ -194,25 +193,26 @@ fun CatalogRowSection(
                     focusedPosterBackdropTrailerMuted = focusedPosterBackdropTrailerMuted,
                     trailerPreviewUrl = trailerPreviewUrls[item.id],
                     onRequestTrailerPreview = onRequestTrailerPreview,
-                    onFocus = onFocus,
+                    onFocus = onItemFocus,
                     onClick = { onItemClick(item.id, item.apiType, catalogRow.addonBaseUrl) },
                     modifier = Modifier
                         .onFocusChanged { focusState ->
                             if (focusState.isFocused) {
-                                if (lastFocusedItemIndex != index) {
-                                    lastFocusedItemIndex = index
-                                    currentOnItemFocused(index)
+                                currentOnItemFocused(index)
+                                if (anchorFocusedItemToStart && listState.firstVisibleItemIndex != index) {
+                                    anchorScrollJob?.cancel()
+                                    anchorScrollJob = motionScope.launch {
+                                        runCatching { listState.animateScrollToItem(index) }
+                                    }
                                 }
                             }
                         }
-                    },
-                    onClick = { onItemClick(item.id, item.apiType, catalogRow.addonBaseUrl) },
-                    modifier = Modifier.then(directionalFocusModifier),
+                        .then(directionalFocusModifier),
                     focusRequester = itemFocusRequestersById.getOrPut(item.id) { FocusRequester() }
                 )
             }
 
-            if (catalogRow.items.size >= 15) {
+            if (showSeeAllCard && catalogRow.items.size >= 15) {
                 item(key = "${catalogRow.type}_${catalogRow.catalogId}_see_all") {
                     Card(
                         onClick = onSeeAll,
@@ -243,13 +243,13 @@ fun CatalogRowSection(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = "Ver todo",
+                                    contentDescription = "See All",
                                     modifier = Modifier.size(32.dp),
                                     tint = NuvioColors.TextSecondary
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Ver todo",
+                                    text = "See All",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = NuvioColors.TextSecondary
                                 )

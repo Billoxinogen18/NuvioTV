@@ -3,7 +3,9 @@ package com.nuvio.tv.ui.screens.stream
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nuvio.tv.core.player.NetworkProfileProvider
 import com.nuvio.tv.core.player.StreamAutoPlaySelector
+import com.nuvio.tv.core.player.StreamViabilityScorer
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.data.local.PlayerPreference
 import com.nuvio.tv.data.local.PlayerSettingsDataStore
@@ -34,6 +36,7 @@ class StreamScreenViewModel @Inject constructor(
     private val metaRepository: MetaRepository,
     private val playerSettingsDataStore: PlayerSettingsDataStore,
     private val streamLinkCacheDataStore: StreamLinkCacheDataStore,
+    private val networkProfileProvider: NetworkProfileProvider,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private var autoPlayHandledForSession = false
@@ -194,6 +197,8 @@ class StreamScreenViewModel @Inject constructor(
                                 isExternal = false,
                                 isTorrent = false,
                                 infoHash = null,
+                                fileIdx = null,
+                                sources = null,
                                 ytId = null,
                                 headers = cached.headers,
                                 contentId = contentId ?: videoId.substringBefore(":"),
@@ -226,6 +231,7 @@ class StreamScreenViewModel @Inject constructor(
 
             val installedAddons = addonRepository.getInstalledAddons().first()
             val installedAddonOrder = installedAddons.map { it.displayName }
+            val networkSnapshot = networkProfileProvider.snapshot()
 
             streamRepository.getStreamsFromAllAddons(
                 type = contentType,
@@ -235,7 +241,17 @@ class StreamScreenViewModel @Inject constructor(
             ).collectLatest { result ->
                 when (result) {
                     is NetworkResult.Success -> {
-                        val addonStreams = StreamAutoPlaySelector.orderAddonStreams(result.data, installedAddonOrder)
+                        val addonStreams = StreamAutoPlaySelector
+                            .orderAddonStreams(result.data, installedAddonOrder)
+                            .map { addon ->
+                                addon.copy(
+                                    streams = StreamViabilityScorer.rankStreams(
+                                        streams = addon.streams,
+                                        downstreamMbps = networkSnapshot.downstreamMbps,
+                                        runtimeMinutes = runtime
+                                    )
+                                )
+                            }
                         val allStreams = addonStreams.flatMap { it.streams }
                         val availableAddons = addonStreams.map { it.addonName }
                         val selectedAutoPlayStream = if (autoPlayHandledForSession) {
@@ -248,7 +264,9 @@ class StreamScreenViewModel @Inject constructor(
                                 source = playerSettings.streamAutoPlaySource,
                                 installedAddonNames = installedAddonOrder.toSet(),
                                 selectedAddons = playerSettings.streamAutoPlaySelectedAddons,
-                                selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins
+                                selectedPlugins = playerSettings.streamAutoPlaySelectedPlugins,
+                                downstreamMbps = networkSnapshot.downstreamMbps,
+                                runtimeMinutes = runtime
                             )
                         }
                         if (selectedAutoPlayStream != null) {
@@ -415,6 +433,8 @@ class StreamScreenViewModel @Inject constructor(
             isExternal = stream.isExternal(),
             isTorrent = stream.isTorrent(),
             infoHash = stream.infoHash,
+            fileIdx = stream.fileIdx,
+            sources = stream.sources,
             ytId = stream.ytId,
             headers = stream.behaviorHints?.proxyHeaders?.request,
             contentId = contentId ?: videoId.substringBefore(":"),  // Use explicit contentId or extract from videoId
@@ -462,6 +482,8 @@ data class StreamPlaybackInfo(
     val isExternal: Boolean,
     val isTorrent: Boolean,
     val infoHash: String?,
+    val fileIdx: Int?,
+    val sources: List<String>?,
     val ytId: String?,
     val headers: Map<String, String>?,
     // Watch progress metadata

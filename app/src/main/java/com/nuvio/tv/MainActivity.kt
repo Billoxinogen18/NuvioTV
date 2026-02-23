@@ -3,14 +3,11 @@ package com.nuvio.tv
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.content.Context
-import android.content.res.Configuration
-import android.widget.Toast
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
-import java.util.Locale
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDp
@@ -83,7 +80,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.tv.material3.DrawerValue
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -92,14 +88,11 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import androidx.tv.material3.rememberDrawerState
 import com.nuvio.tv.core.profile.ProfileManager
-import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.data.local.AppOnboardingDataStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.ThemeDataStore
 import com.nuvio.tv.data.repository.TraktProgressService
 import com.nuvio.tv.domain.model.AppTheme
-import com.nuvio.tv.domain.model.AuthState
-import com.nuvio.tv.core.sync.ProfileSyncService
 import com.nuvio.tv.core.sync.StartupSyncService
 import com.nuvio.tv.ui.navigation.NuvioNavHost
 import com.nuvio.tv.ui.navigation.Screen
@@ -117,13 +110,10 @@ import dev.chrisbanes.haze.hazeChild
 import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import coil.compose.rememberAsyncImagePainter
 import coil.decode.SvgDecoder
 import coil.request.ImageRequest
-import androidx.compose.ui.res.stringResource
-import com.nuvio.tv.R
 import com.nuvio.tv.core.recommendations.RecommendationConstants
 
 data class DrawerItem(
@@ -134,7 +124,7 @@ data class DrawerItem(
 )
 
 private data class MainUiPrefs(
-    val theme: AppTheme = AppTheme.WHITE,
+    val theme: AppTheme = AppTheme.OCEAN,
     val hasChosenLayout: Boolean? = null,
     val sidebarCollapsed: Boolean = false,
     val modernSidebarEnabled: Boolean = false,
@@ -157,13 +147,7 @@ class MainActivity : ComponentActivity() {
     lateinit var startupSyncService: StartupSyncService
 
     @Inject
-    lateinit var profileSyncService: ProfileSyncService
-
-    @Inject
     lateinit var profileManager: ProfileManager
-
-    @Inject
-    lateinit var authManager: AuthManager
 
     @Inject
     lateinit var appOnboardingDataStore: AppOnboardingDataStore
@@ -172,40 +156,15 @@ class MainActivity : ComponentActivity() {
     private var pendingDeepLink = mutableStateOf<Uri?>(null)
 
     @OptIn(ExperimentalTvMaterial3Api::class)
-    override fun attachBaseContext(newBase: Context) {
-        val tag = newBase.getSharedPreferences("app_locale", Context.MODE_PRIVATE)
-            .getString("locale_tag", null)
-        if (!tag.isNullOrEmpty()) {
-            val locale = Locale.forLanguageTag(tag)
-            Locale.setDefault(locale)
-            val config = Configuration(newBase.resources.configuration)
-            config.setLocale(locale)
-            super.attachBaseContext(newBase.createConfigurationContext(config))
-        } else {
-            super.attachBaseContext(newBase)
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
         super.onCreate(savedInstanceState)
         handleRecommendationDeepLink(intent)
         setContent {
             var hasSelectedProfileThisSession by remember { mutableStateOf(false) }
             var onboardingCompletedThisSession by remember { mutableStateOf(false) }
-            var onboardingProfileSyncInProgress by remember { mutableStateOf(false) }
             val hasSeenAuthQrOnFirstLaunch by appOnboardingDataStore
                 .hasSeenAuthQrOnFirstLaunch
-                .map<Boolean, Boolean?> { it }
-                .collectAsState(initial = null)
-            val authState by authManager.authState.collectAsState()
-
-            LaunchedEffect(hasSeenAuthQrOnFirstLaunch, authState) {
-                if (hasSeenAuthQrOnFirstLaunch == false && authState is AuthState.FullAccount) {
-                    appOnboardingDataStore.setHasSeenAuthQrOnFirstLaunch(true)
-                    onboardingCompletedThisSession = true
-                }
-            }
+                .collectAsState(initial = false)
 
             val activeProfileId by profileManager.activeProfileId.collectAsState()
             val profiles by profileManager.profiles.collectAsState()
@@ -237,71 +196,25 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     shape = RectangleShape
                 ) {
-                    if (hasSeenAuthQrOnFirstLaunch == null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(NuvioColors.Background)
-                        )
-                        return@Surface
-                    }
-
-                    if (
-                        hasSeenAuthQrOnFirstLaunch == false &&
-                        authState !is AuthState.FullAccount &&
-                        !onboardingCompletedThisSession
-                    ) {
+                    if (!hasSeenAuthQrOnFirstLaunch && !onboardingCompletedThisSession) {
                         AuthQrSignInScreen(
                             onBackPress = {},
                             onContinue = {
+                                onboardingCompletedThisSession = true
                                 lifecycleScope.launch {
-                                    val shouldRunRemoteOnboardingSync =
-                                        authManager.authState.value is AuthState.FullAccount
-
-                                    if (shouldRunRemoteOnboardingSync) {
-                                        if (onboardingProfileSyncInProgress) return@launch
-                                        onboardingProfileSyncInProgress = true
-                                        val maxAttempts = 3
-                                        var synced = false
-                                        for (attempt in 0 until maxAttempts) {
-                                            val result = profileSyncService.pullFromRemote()
-                                            if (result.isSuccess) {
-                                                synced = true
-                                                break
-                                            }
-                                            if (attempt < maxAttempts - 1) {
-                                                delay(1_000)
-                                            }
-                                        }
-                                        if (!synced) {
-                                            android.util.Log.w(
-                                                "MainActivity",
-                                                "Onboarding profile sync failed after retries; continuing"
-                                            )
-                                        }
-                                    }
                                     appOnboardingDataStore.setHasSeenAuthQrOnFirstLaunch(true)
-                                    onboardingCompletedThisSession = true
-                                    onboardingProfileSyncInProgress = false
                                 }
-                                if (authManager.authState.value is AuthState.FullAccount) {
-                                    startupSyncService.requestSyncNow()
-                                }
+                                startupSyncService.requestSyncNow()
                             }
                         )
                         return@Surface
                     }
 
-                    val shouldShowProfileSelection =
-                        !hasSelectedProfileThisSession && profiles.size > 1
-
-                    if (shouldShowProfileSelection) {
+                    if (!hasSelectedProfileThisSession) {
                         ProfileSelectionScreen(
                             onProfileSelected = {
                                 hasSelectedProfileThisSession = true
-                                if (authManager.authState.value is AuthState.FullAccount) {
-                                    startupSyncService.requestSyncNow()
-                                }
+                                startupSyncService.requestSyncNow()
                             }
                         )
                         return@Surface
@@ -324,22 +237,6 @@ class MainActivity : ComponentActivity() {
 
                     val updateViewModel: UpdateViewModel = hiltViewModel(this@MainActivity)
                     val updateState by updateViewModel.uiState.collectAsState()
-
-                    var backPressedOnce by remember { mutableStateOf(false) }
-                    BackHandler(enabled = true) {
-                        if (backPressedOnce) {
-                            this@MainActivity.finish()
-                        } else {
-                            backPressedOnce = true
-                            Toast.makeText(this@MainActivity, "Press back one more time to close the app", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    LaunchedEffect(backPressedOnce) {
-                        if (backPressedOnce) {
-                            delay(2000L)
-                            backPressedOnce = false
-                        }
-                    }
 
                     val startDestination = if (layoutChosen) Screen.Home.route else Screen.LayoutSelection.route
                     val navController = rememberNavController()
@@ -365,36 +262,31 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    val strNavHome = stringResource(R.string.nav_home)
-                    val strNavSearch = stringResource(R.string.nav_search)
-                    val strNavLibrary = stringResource(R.string.nav_library)
-                    val strNavAddons = stringResource(R.string.nav_addons)
-                    val strNavSettings = stringResource(R.string.nav_settings)
-                    val drawerItems = remember(strNavHome, strNavSearch, strNavLibrary, strNavAddons, strNavSettings) {
+                    val drawerItems = remember {
                         listOf(
                             DrawerItem(
                                 route = Screen.Home.route,
-                                label = "Inicio",
+                                label = "Home",
                                 icon = Icons.Default.Home
                             ),
                             DrawerItem(
                                 route = Screen.Search.route,
-                                label = "Buscar",
+                                label = "Search",
                                 iconRes = R.raw.sidebar_search
                             ),
                             DrawerItem(
                                 route = Screen.Library.route,
-                                label = "Biblioteca",
+                                label = "Library",
                                 iconRes = R.raw.sidebar_library
                             ),
                             DrawerItem(
                                 route = Screen.AddonManager.route,
-                                label = strNavAddons,
+                                label = "Addons",
                                 iconRes = R.raw.sidebar_plugin
                             ),
                             DrawerItem(
                                 route = Screen.Settings.route,
-                                label = "Ajustes",
+                                label = "Settings",
                                 iconRes = R.raw.sidebar_settings
                             )
                         )
@@ -418,11 +310,7 @@ class MainActivity : ComponentActivity() {
                             hideBuiltInHeaders = hideBuiltInHeadersForFloatingPill,
                             activeProfileName = activeProfile?.name ?: "",
                             activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
-                            onSwitchProfile = { hasSelectedProfileThisSession = false },
-                            onExitApp = {
-                                finishAffinity()
-                                finishAndRemoveTask()
-                            }
+                            onSwitchProfile = { hasSelectedProfileThisSession = false }
                         )
                     } else {
                         LegacySidebarScaffold(
@@ -436,11 +324,7 @@ class MainActivity : ComponentActivity() {
                             hideBuiltInHeaders = false,
                             activeProfileName = activeProfile?.name ?: "",
                             activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
-                            onSwitchProfile = { hasSelectedProfileThisSession = false },
-                            onExitApp = {
-                                finishAffinity()
-                                finishAndRemoveTask()
-                            }
+                            onSwitchProfile = { hasSelectedProfileThisSession = false }
                         )
                     }
 
@@ -477,6 +361,7 @@ class MainActivity : ComponentActivity() {
     private fun handleRecommendationDeepLink(intent: Intent?) {
         val uri = intent?.data ?: return
         if (uri.scheme != RecommendationConstants.DEEP_LINK_SCHEME) return
+        Log.d("MainActivity", "Deep link received: $uri")
         pendingDeepLink.value = uri
     }
 
@@ -502,24 +387,19 @@ class MainActivity : ComponentActivity() {
                 val videoId = uri.getQueryParameter(RecommendationConstants.PARAM_VIDEO_ID) ?: contentId
                 val season = uri.getQueryParameter(RecommendationConstants.PARAM_SEASON)?.toIntOrNull()
                 val episode = uri.getQueryParameter(RecommendationConstants.PARAM_EPISODE)?.toIntOrNull()
-                val name = uri.getQueryParameter(RecommendationConstants.PARAM_NAME)
-                val poster = uri.getQueryParameter(RecommendationConstants.PARAM_POSTER)
-                val backdrop = uri.getQueryParameter(RecommendationConstants.PARAM_BACKDROP)
 
+                // Navigate to stream selection for this content
                 val route = Screen.Stream.createRoute(
                     videoId = videoId,
                     contentType = contentType,
-                    title = name ?: contentId,
-                    poster = poster,
-                    backdrop = backdrop,
+                    title = contentId,  // Will be resolved by StreamScreen
                     season = season,
                     episode = episode,
-                    contentId = contentId,
-                    contentName = name
+                    contentId = contentId
                 )
                 navController.navigate(route)
             }
-            else -> { /* Unknown deep link action */ }
+            else -> Log.w("MainActivity", "Unknown deep link action: $action")
         }
     }
 }
@@ -537,8 +417,7 @@ private fun LegacySidebarScaffold(
     hideBuiltInHeaders: Boolean,
     activeProfileName: String,
     activeProfileColorHex: String,
-    onSwitchProfile: () -> Unit,
-    onExitApp: () -> Unit
+    onSwitchProfile: () -> Unit
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val drawerItemFocusRequesters = remember(drawerItems) {
@@ -560,10 +439,6 @@ private fun LegacySidebarScaffold(
     BackHandler(enabled = currentRoute in rootRoutes && drawerState.currentValue == DrawerValue.Closed) {
         pendingSidebarFocusRequest = true
         drawerState.setValue(DrawerValue.Open)
-    }
-
-    BackHandler(enabled = currentRoute in rootRoutes && drawerState.currentValue == DrawerValue.Open) {
-        onExitApp()
     }
 
     LaunchedEffect(drawerState.currentValue, pendingContentFocusTransfer) {
@@ -795,7 +670,6 @@ private fun LegacySidebarButton(
                 text = label,
                 color = contentColor,
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 textAlign = TextAlign.Start,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -820,8 +694,7 @@ private fun ModernSidebarScaffold(
     hideBuiltInHeaders: Boolean,
     activeProfileName: String,
     activeProfileColorHex: String,
-    onSwitchProfile: () -> Unit,
-    onExitApp: () -> Unit
+    onSwitchProfile: () -> Unit
 ) {
     val showSidebar = currentRoute in rootRoutes
     val collapsedSidebarWidth = if (sidebarCollapsed) 0.dp else 184.dp
@@ -862,10 +735,6 @@ private fun ModernSidebarScaffold(
         isSidebarExpanded = true
         sidebarCollapsePending = false
         pendingSidebarFocusRequest = true
-    }
-
-    BackHandler(enabled = currentRoute in rootRoutes && isSidebarExpanded && !sidebarCollapsePending) {
-        onExitApp()
     }
 
     LaunchedEffect(sidebarCollapsePending, isSidebarExpanded, showSidebar) {
@@ -1204,7 +1073,7 @@ private fun CollapsedSidebarPill(
         if (!iconOnly) {
             Image(
                 painter = painterResource(id = R.drawable.ic_chevron_compact_left),
-                contentDescription = "Expandir menú",
+                contentDescription = "Expand sidebar",
                 modifier = Modifier
                     .width(8.5.dp)
                     .height(16.dp)

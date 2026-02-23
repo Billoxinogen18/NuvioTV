@@ -40,16 +40,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -99,7 +96,6 @@ import androidx.tv.material3.Text
 import coil.compose.rememberAsyncImagePainter
 import coil.decode.SvgDecoder
 import coil.request.ImageRequest
-import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
 import com.nuvio.tv.core.player.ExternalPlayerLauncher
 import com.nuvio.tv.ui.components.LoadingIndicator
@@ -127,7 +123,7 @@ fun PlayerScreen(
     val skipIntroFocusRequester = remember { FocusRequester() }
     val nextEpisodeFocusRequester = remember { FocusRequester() }
 
-    val handleBackPress = {
+    BackHandler {
         if (uiState.error != null) {
             onPlaybackErrorBack()
         } else if (uiState.showPauseOverlay) {
@@ -155,8 +151,11 @@ fun PlayerScreen(
         }
     }
 
-    BackHandler {
-        handleBackPress()
+    LaunchedEffect(uiState.exitPlayerRequested) {
+        if (uiState.exitPlayerRequested) {
+            viewModel.onEvent(PlayerEvent.OnConsumeExitPlayerRequest)
+            onBackPress()
+        }
     }
 
     // Handle lifecycle events
@@ -243,7 +242,7 @@ fun PlayerScreen(
                                 width = result.appliedMode.physicalWidth,
                                 height = result.appliedMode.physicalHeight,
                                 refreshRate = result.appliedMode.refreshRate,
-                                statusMessage = if (result.isFallback) "Alternativa aplicada" else null
+                                statusMessage = if (result.isFallback) "Fallback applied" else null
                             )
                         )
                     )
@@ -287,11 +286,12 @@ fun PlayerScreen(
         uiState.showAudioDialog,
         uiState.showSubtitleDialog,
         uiState.showSpeedDialog,
+        uiState.showMoreDialog
     ) {
         if (uiState.showControls && !uiState.showEpisodesPanel && !uiState.showSourcesPanel &&
             !uiState.showAudioDialog && !uiState.showSubtitleDialog &&
             !uiState.showSubtitleStylePanel && !uiState.showSubtitleDelayOverlay &&
-            !uiState.showSpeedDialog
+            !uiState.showSpeedDialog && !uiState.showMoreDialog
         ) {
             // Wait for AnimatedVisibility animation to complete before focusing play/pause button
             kotlinx.coroutines.delay(250)
@@ -327,20 +327,6 @@ fun PlayerScreen(
             .focusRequester(containerFocusRequester)
             .focusable()
             .onPreviewKeyEvent { keyEvent ->
-                if (
-                    keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_BACK ||
-                    keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_ESCAPE
-                ) {
-                    return@onPreviewKeyEvent when (keyEvent.nativeKeyEvent.action) {
-                        KeyEvent.ACTION_DOWN -> true
-                        KeyEvent.ACTION_UP -> {
-                            handleBackPress()
-                            true
-                        }
-                        else -> true
-                    }
-                }
-
                 if (keyEvent.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_CAPTIONS) {
                     return@onPreviewKeyEvent false
                 }
@@ -577,6 +563,8 @@ fun PlayerScreen(
             visible = uiState.showLoadingOverlay && uiState.error == null,
             backdropUrl = uiState.backdrop,
             logoUrl = uiState.logo,
+            title = uiState.currentEpisodeTitle ?: uiState.title,
+            progress = uiState.loadingProgress,
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(2f)
@@ -717,11 +705,11 @@ fun PlayerScreen(
                 !uiState.showSourcesPanel &&
                 !uiState.showAudioDialog &&
                 !uiState.showSubtitleDialog &&
-                !uiState.showSpeedDialog,
+                !uiState.showSpeedDialog &&
+                !uiState.showMoreDialog,
             enter = fadeIn(animationSpec = tween(200)),
             exit = fadeOut(animationSpec = tween(200))
         ) {
-            val context = LocalContext.current
             PlayerControlsOverlay(
                 uiState = uiState,
                 playPauseFocusRequester = playPauseFocusRequester,
@@ -733,31 +721,11 @@ fun PlayerScreen(
                 onShowSourcesPanel = { viewModel.onEvent(PlayerEvent.OnShowSourcesPanel) },
                 onShowAudioDialog = { viewModel.onEvent(PlayerEvent.OnShowAudioDialog) },
                 onShowSubtitleDialog = { viewModel.onEvent(PlayerEvent.OnShowSubtitleDialog) },
-                onShowSpeedDialog = { viewModel.onEvent(PlayerEvent.OnShowSpeedDialog) },
                 onToggleAspectRatio = {
                     Log.d("PlayerScreen", "onToggleAspectRatio called - dispatching event")
                     viewModel.onEvent(PlayerEvent.OnToggleAspectRatio)
                 },
-                onToggleMoreActions = {
-                    if (uiState.showMoreDialog) {
-                        viewModel.onEvent(PlayerEvent.OnDismissMoreDialog)
-                    } else {
-                        viewModel.onEvent(PlayerEvent.OnShowMoreDialog)
-                    }
-                },
-                onOpenInExternalPlayer = {
-                    val url = viewModel.getCurrentStreamUrl()
-                    val title = uiState.title
-                    val headers = viewModel.getCurrentHeaders()
-                    viewModel.stopAndRelease()
-                    onBackPress()
-                    ExternalPlayerLauncher.launch(
-                        context = context,
-                        url = url,
-                        title = title,
-                        headers = headers
-                    )
-                },
+                onShowMoreDialog = { viewModel.onEvent(PlayerEvent.OnShowMoreDialog) },
                 onResetHideTimer = { viewModel.scheduleHideControls() },
                 onBack = onBackPress
             )
@@ -978,6 +946,35 @@ fun PlayerScreen(
             )
         }
 
+        if (uiState.showMoreDialog) {
+            val context = LocalContext.current
+            MoreActionsDialog(
+                showSourcesAction = uiState.currentSeason != null && uiState.currentEpisode != null,
+                onSources = {
+                    viewModel.onEvent(PlayerEvent.OnDismissMoreDialog)
+                    viewModel.onEvent(PlayerEvent.OnShowSourcesPanel)
+                },
+                onPlaybackSpeed = {
+                    viewModel.onEvent(PlayerEvent.OnDismissMoreDialog)
+                    viewModel.onEvent(PlayerEvent.OnShowSpeedDialog)
+                },
+                onOpenInExternalPlayer = {
+                    viewModel.onEvent(PlayerEvent.OnDismissMoreDialog)
+                    val url = viewModel.getCurrentStreamUrl()
+                    val title = uiState.title
+                    val headers = viewModel.getCurrentHeaders()
+                    viewModel.stopAndRelease()
+                    onBackPress()
+                    ExternalPlayerLauncher.launch(
+                        context = context,
+                        url = url,
+                        title = title,
+                        headers = headers
+                    )
+                },
+                onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissMoreDialog) }
+            )
+        }
     }
 }
 
@@ -993,10 +990,8 @@ private fun PlayerControlsOverlay(
     onShowSourcesPanel: () -> Unit,
     onShowAudioDialog: () -> Unit,
     onShowSubtitleDialog: () -> Unit,
-    onShowSpeedDialog: () -> Unit,
     onToggleAspectRatio: () -> Unit,
-    onToggleMoreActions: () -> Unit,
-    onOpenInExternalPlayer: () -> Unit,
+    onShowMoreDialog: () -> Unit,
     onResetHideTimer: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -1088,6 +1083,11 @@ private fun PlayerControlsOverlay(
                     val hasYear = !uiState.releaseYear.isNullOrBlank()
                     val showVia = !uiState.isPlaying && !uiState.currentStreamName.isNullOrBlank()
                     val yearText = uiState.releaseYear.orEmpty()
+                    val viaHeight by animateDpAsState(
+                        targetValue = if (showVia) 24.dp else 0.dp,
+                        animationSpec = tween(durationMillis = 220),
+                        label = "viaHeight"
+                    )
 
                     if (hasYear || showVia) {
                         Column {
@@ -1099,18 +1099,14 @@ private fun PlayerControlsOverlay(
                                 )
                             }
 
-                            AnimatedVisibility(
-                                visible = showVia,
-                                enter = fadeIn(animationSpec = tween(durationMillis = 220)),
-                                exit = fadeOut(animationSpec = tween(durationMillis = 180))
-                            ) {
-                                Text(
-                                    text = "vía ${uiState.currentStreamName}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.68f),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            Box(modifier = Modifier.height(viaHeight)) {
+                                if (showVia) {
+                                    Text(
+                                        text = "via ${uiState.currentStreamName}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.68f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1145,7 +1141,7 @@ private fun PlayerControlsOverlay(
                     ControlButton(
                         icon = if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         iconPainter = if (uiState.isPlaying) customPausePainter else customPlayPainter,
-                        contentDescription = if (uiState.isPlaying) "Pausar" else "Reproducir",
+                        contentDescription = if (uiState.isPlaying) "Pause" else "Play",
                         onClick = onPlayPause,
                         focusRequester = playPauseFocusRequester,
                         onFocused = onResetHideTimer
@@ -1155,7 +1151,7 @@ private fun PlayerControlsOverlay(
                         ControlButton(
                             icon = Icons.Default.ClosedCaption,
                             iconPainter = customSubtitlePainter,
-                            contentDescription = "Subtítulos",
+                            contentDescription = "Subtitles",
                             onClick = onShowSubtitleDialog,
                             onFocused = onResetHideTimer
                         )
@@ -1165,7 +1161,7 @@ private fun PlayerControlsOverlay(
                         ControlButton(
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
                             iconPainter = customAudioPainter,
-                            contentDescription = "Pistas de audio",
+                            contentDescription = "Audio tracks",
                             onClick = onShowAudioDialog,
                             onFocused = onResetHideTimer
                         )
@@ -1174,7 +1170,7 @@ private fun PlayerControlsOverlay(
                     ControlButton(
                         icon = Icons.Default.AspectRatio,
                         iconPainter = customAspectPainter,
-                        contentDescription = "Relación de aspecto",
+                        contentDescription = "Aspect ratio",
                         onClick = onToggleAspectRatio,
                         onFocused = onResetHideTimer
                     )
@@ -1183,7 +1179,7 @@ private fun PlayerControlsOverlay(
                         ControlButton(
                             icon = Icons.Default.SwapHoriz,
                             iconPainter = customSourcePainter,
-                            contentDescription = "Fuentes",
+                            contentDescription = "Sources",
                             onClick = onShowSourcesPanel,
                             onFocused = onResetHideTimer
                         )
@@ -1193,58 +1189,15 @@ private fun PlayerControlsOverlay(
                         ControlButton(
                             icon = Icons.AutoMirrored.Filled.List,
                             iconPainter = customEpisodesPainter,
-                            contentDescription = "Episodios",
+                            contentDescription = "Episodes",
                             onClick = onShowEpisodesPanel,
                             onFocused = onResetHideTimer
                         )
                     }
 
-                    AnimatedVisibility(
-                        visible = uiState.showMoreDialog,
-                        enter = slideInHorizontally(
-                            animationSpec = tween(180),
-                            initialOffsetX = { it / 2 }
-                        ) + fadeIn(animationSpec = tween(180)),
-                        exit = slideOutHorizontally(
-                            animationSpec = tween(160),
-                            targetOffsetX = { it / 2 }
-                        ) + fadeOut(animationSpec = tween(160))
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            ControlButton(
-                                icon = Icons.Default.Speed,
-                                contentDescription = "Playback speed",
-                                onClick = {
-                                    onShowSpeedDialog()
-                                },
-                                onFocused = onResetHideTimer
-                            )
-                            ControlButton(
-                                icon = Icons.Default.AspectRatio,
-                                iconPainter = customAspectPainter,
-                                contentDescription = "Aspect ratio",
-                                onClick = {
-                                    onToggleAspectRatio()
-                                },
-                                onFocused = onResetHideTimer
-                            )
-                            ControlButton(
-                                icon = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = "Open in external player",
-                                onClick = {
-                                    onOpenInExternalPlayer()
-                                },
-                                onFocused = onResetHideTimer
-                            )
-                        }
-                    }
-
                     ControlButton(
                         icon = Icons.Default.MoreHoriz,
-                        contentDescription = "Más opciones",
+                        contentDescription = "More options",
                         onClick = onShowMoreDialog,
                         onFocused = onResetHideTimer
                     )
@@ -1408,7 +1361,7 @@ private fun PlayerClockOverlay(
             color = Color.White.copy(alpha = 0.96f)
         )
         Text(
-            text = "Termina a las: $endTimeText",
+            text = "Ends at: $endTimeText",
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 10.sp),
             color = Color.White.copy(alpha = 0.78f)
         )
@@ -1509,7 +1462,7 @@ private fun SubtitleDelayOverlay(subtitleDelayMs: Int) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Retraso de subtítulos",
+                text = "Subtitle offset",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = Color.White
             )
@@ -1603,7 +1556,7 @@ private fun ErrorOverlay(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Error de reproducción",
+                text = "Playback Error",
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White
             )
@@ -1622,7 +1575,7 @@ private fun ErrorOverlay(
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 DialogButton(
-                    text = "Volver",
+                    text = "Go Back",
                     onClick = onBack,
                     isPrimary = true,
                     modifier = Modifier
@@ -1651,7 +1604,7 @@ private fun SpeedSelectionDialog(
                 modifier = Modifier.padding(24.dp)
             ) {
                 Text(
-                    text = "Velocidad de reproducción",
+                    text = "Playback Speed",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary,
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -1676,8 +1629,9 @@ private fun SpeedSelectionDialog(
 
 @Composable
 private fun MoreActionsDialog(
+    showSourcesAction: Boolean,
+    onSources: () -> Unit,
     onPlaybackSpeed: () -> Unit,
-    onToggleAspectRatio: () -> Unit,
     onOpenInExternalPlayer: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1693,24 +1647,24 @@ private fun MoreActionsDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Más acciones",
+                    text = "More Actions",
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioColors.TextPrimary,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
                 MoreActionItem(
-                    text = "Velocidad de reproducción",
+                    text = "Playback Speed",
                     onClick = onPlaybackSpeed
                 )
                 if (showSourcesAction) {
                     MoreActionItem(
-                        text = "Fuentes",
+                        text = "Sources",
                         onClick = onSources
                     )
                 }
                 MoreActionItem(
-                    text = "Abrir en reproductor externo",
+                    text = "Open in External Player",
                     onClick = onOpenInExternalPlayer
                 )
             }
@@ -1780,7 +1734,7 @@ private fun SpeedItem(
             if (isSelected) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Seleccionado",
+                    contentDescription = "Selected",
                     tint = NuvioColors.Secondary,
                     modifier = Modifier.size(24.dp)
                 )
@@ -1810,7 +1764,7 @@ internal fun DialogButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            color = if (isPrimary) NuvioColors.OnSecondary else NuvioColors.TextPrimary,
+            color = if (isPrimary) NuvioColors.OnPrimary else NuvioColors.TextPrimary,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
         )
     }

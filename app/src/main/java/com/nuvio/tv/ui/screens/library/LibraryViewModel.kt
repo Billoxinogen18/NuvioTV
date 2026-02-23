@@ -3,14 +3,11 @@ package com.nuvio.tv.ui.screens.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.data.repository.TraktLibraryService
-import com.nuvio.tv.data.repository.parseContentIds
 import com.nuvio.tv.domain.model.LibraryEntry
 import com.nuvio.tv.domain.model.LibraryListTab
 import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.domain.model.TraktListPrivacy
-import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.repository.LibraryRepository
-import com.nuvio.tv.domain.repository.WatchProgressRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -19,7 +16,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -31,20 +27,7 @@ data class LibraryTypeTab(
 ) {
     companion object {
         const val ALL_KEY = "__all__"
-        val All = LibraryTypeTab(key = ALL_KEY, label = "Todo")
-    }
-}
-
-enum class LibrarySortOption(
-    val key: String,
-    val label: String
-) {
-    DEFAULT("default", "Trakt Order"),
-    TITLE_ASC("title_asc", "Title A-Z"),
-    RECENTLY_WATCHED("recently_watched", "Recently Watched");
-
-    companion object {
-        val TraktOptions = entries
+        val All = LibraryTypeTab(key = ALL_KEY, label = "All")
     }
 }
 
@@ -67,11 +50,8 @@ data class LibraryUiState(
     val visibleItems: List<LibraryEntry> = emptyList(),
     val listTabs: List<LibraryListTab> = emptyList(),
     val availableTypeTabs: List<LibraryTypeTab> = emptyList(),
-    val availableSortOptions: List<LibrarySortOption> = emptyList(),
     val selectedListKey: String? = null,
     val selectedTypeTab: LibraryTypeTab? = null,
-    val selectedSortOption: LibrarySortOption = LibrarySortOption.DEFAULT,
-    val lastWatchedByContent: Map<String, Long> = emptyMap(),
     val isLoading: Boolean = true,
     val isSyncing: Boolean = false,
     val errorMessage: String? = null,
@@ -84,8 +64,7 @@ data class LibraryUiState(
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
-    private val libraryRepository: LibraryRepository,
-    private val watchProgressRepository: WatchProgressRepository
+    private val libraryRepository: LibraryRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LibraryUiState())
@@ -111,22 +90,15 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun onSelectSortOption(option: LibrarySortOption) {
-        _uiState.update { current ->
-            val updated = current.copy(selectedSortOption = option)
-            updated.withVisibleItems()
-        }
-    }
-
     fun onRefresh() {
         if (_uiState.value.isSyncing) return
         viewModelScope.launch {
-            setTransientMessage("Sincronizando biblioteca de Trakt...")
+            setTransientMessage("Syncing Trakt library...")
             runCatching {
                 libraryRepository.refreshNow()
-                setTransientMessage("Biblioteca sincronizada")
+                setTransientMessage("Library synced")
             }.onFailure { error ->
-                setError(error.message ?: "Error al actualizar la biblioteca")
+                setError(error.message ?: "Failed to refresh library")
             }
         }
     }
@@ -212,7 +184,7 @@ class LibraryViewModel @Inject constructor(
         val editor = _uiState.value.listEditorState ?: return
         val name = editor.name.trim()
         if (name.isBlank()) {
-            setError("El nombre de la lista es obligatorio")
+            setError("List name is required")
             return
         }
         if (_uiState.value.pendingOperation) return
@@ -227,25 +199,25 @@ class LibraryViewModel @Inject constructor(
                             description = editor.description.trim().ifBlank { null },
                             privacy = editor.privacy
                         )
-                        setTransientMessage("Lista creada")
+                        setTransientMessage("List created")
                     }
                     LibraryListEditorState.Mode.EDIT -> {
                         val listId = editor.listId
-                            ?: throw IllegalStateException("Lista no válida")
+                            ?: throw IllegalStateException("Invalid list")
                         libraryRepository.updatePersonalList(
                             listId = listId,
                             name = name,
                             description = editor.description.trim().ifBlank { null },
                             privacy = editor.privacy
                         )
-                        setTransientMessage("Lista actualizada")
+                        setTransientMessage("List updated")
                     }
                 }
             }.onSuccess {
                 _uiState.update { it.copy(listEditorState = null, pendingOperation = false) }
             }.onFailure { error ->
                 _uiState.update { it.copy(pendingOperation = false) }
-                setError(error.message ?: "Error al guardar la lista")
+                setError(error.message ?: "Failed to save list")
             }
         }
     }
@@ -259,12 +231,12 @@ class LibraryViewModel @Inject constructor(
             _uiState.update { it.copy(pendingOperation = true, errorMessage = null) }
             runCatching {
                 libraryRepository.deletePersonalList(listId)
-                setTransientMessage("Lista eliminada")
+                setTransientMessage("List deleted")
             }.onSuccess {
                 _uiState.update { it.copy(pendingOperation = false) }
             }.onFailure { error ->
                 _uiState.update { it.copy(pendingOperation = false) }
-                setError(error.message ?: "Error al eliminar la lista")
+                setError(error.message ?: "Failed to delete list")
             }
         }
     }
@@ -287,17 +259,10 @@ class LibraryViewModel @Inject constructor(
                 libraryRepository.sourceMode,
                 libraryRepository.isSyncing,
                 libraryRepository.libraryItems,
-                libraryRepository.listTabs,
-                watchProgressRepository.allProgress.onStart { emit(emptyList()) }
-            ) { sourceMode, isSyncing, items, listTabs, allProgress ->
-                DataBundle(
-                    sourceMode = sourceMode,
-                    isSyncing = isSyncing,
-                    items = items,
-                    listTabs = listTabs,
-                    lastWatchedByContent = buildLastWatchedIndex(allProgress)
-                )
-            }.collectLatest { (sourceMode, isSyncing, items, listTabs, lastWatchedByContent) ->
+                libraryRepository.listTabs
+            ) { sourceMode, isSyncing, items, listTabs ->
+                DataBundle(sourceMode, isSyncing, items, listTabs)
+            }.collectLatest { (sourceMode, isSyncing, items, listTabs) ->
                 _uiState.update { current ->
                     val nextSelectedList = when {
                         sourceMode == LibrarySourceMode.TRAKT -> {
@@ -326,25 +291,14 @@ class LibraryViewModel @Inject constructor(
                     val nextSelectedType = current.selectedTypeTab
                         ?.takeIf { selected -> typeTabs.any { it.key == selected.key } }
                         ?: LibraryTypeTab.All
-                    val sortOptions = if (sourceMode == LibrarySourceMode.TRAKT) {
-                        LibrarySortOption.TraktOptions
-                    } else {
-                        emptyList()
-                    }
-                    val nextSelectedSort = current.selectedSortOption
-                        .takeIf { it in sortOptions }
-                        ?: LibrarySortOption.DEFAULT
 
                     val updated = current.copy(
                         sourceMode = sourceMode,
                         allItems = items,
                         listTabs = listTabs,
                         availableTypeTabs = typeTabs,
-                        availableSortOptions = sortOptions,
                         selectedTypeTab = nextSelectedType,
                         selectedListKey = nextSelectedList,
-                        selectedSortOption = nextSelectedSort,
-                        lastWatchedByContent = lastWatchedByContent,
                         manageSelectedListKey = nextManageSelected,
                         isSyncing = sourceMode == LibrarySourceMode.TRAKT && isSyncing,
                         isLoading = sourceMode == LibrarySourceMode.TRAKT &&
@@ -362,8 +316,7 @@ class LibraryViewModel @Inject constructor(
         val sourceMode: LibrarySourceMode,
         val isSyncing: Boolean,
         val items: List<LibraryEntry>,
-        val listTabs: List<LibraryListTab>,
-        val lastWatchedByContent: Map<String, Long>
+        val listTabs: List<LibraryListTab>
     )
 
     private fun reorderSelectedList(moveUp: Boolean) {
@@ -389,12 +342,12 @@ class LibraryViewModel @Inject constructor(
             _uiState.update { it.copy(pendingOperation = true, errorMessage = null) }
             runCatching {
                 libraryRepository.reorderPersonalLists(orderedIds)
-                setTransientMessage("Orden de las listas actualizado")
+                setTransientMessage("List order updated")
             }.onSuccess {
                 _uiState.update { it.copy(pendingOperation = false) }
             }.onFailure { error ->
                 _uiState.update { it.copy(pendingOperation = false) }
-                setError(error.message ?: "Error al reordenar las listas")
+                setError(error.message ?: "Failed to reorder lists")
             }
         }
     }
@@ -447,7 +400,7 @@ class LibraryViewModel @Inject constructor(
                     if (ch.isLowerCase()) ch.titlecase(Locale.ROOT) else ch.toString()
                 }
             }
-            .ifBlank { "Desconocido" }
+            .ifBlank { "Unknown" }
     }
 
     private fun LibraryUiState.withVisibleItems(): LibraryUiState {
@@ -465,65 +418,6 @@ class LibraryViewModel @Inject constructor(
             typeFiltered
         }
 
-        val sorted = when (selectedSortOption) {
-            LibrarySortOption.DEFAULT -> listFiltered
-            LibrarySortOption.TITLE_ASC -> listFiltered.sortedWith(
-                compareBy<LibraryEntry> { it.name.ifBlank { it.id }.lowercase(Locale.ROOT) }
-                    .thenBy { it.id }
-            )
-            LibrarySortOption.RECENTLY_WATCHED -> listFiltered.sortedWith(
-                compareByDescending<LibraryEntry> { entry -> resolveLastWatched(entry) }
-                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name.ifBlank { it.id } }
-                    .thenBy { it.id }
-            )
-        }
-
-        return copy(visibleItems = sorted)
-    }
-
-    private fun buildLastWatchedIndex(progressItems: List<WatchProgress>): Map<String, Long> {
-        val byKey = mutableMapOf<String, Long>()
-        progressItems.forEach { progress ->
-            val normalizedType = normalizeContentType(progress.contentType)
-            contentIdCandidates(progress.contentId).forEach { idKey ->
-                val composite = "$normalizedType:$idKey"
-                val current = byKey[composite] ?: 0L
-                if (progress.lastWatched > current) {
-                    byKey[composite] = progress.lastWatched
-                }
-            }
-        }
-        return byKey
-    }
-
-    private fun LibraryUiState.resolveLastWatched(entry: LibraryEntry): Long {
-        val normalizedType = normalizeContentType(entry.type)
-        return contentIdCandidates(entry.id)
-            .map { idKey -> "$normalizedType:$idKey" }
-            .mapNotNull { key -> lastWatchedByContent[key] }
-            .maxOrNull() ?: 0L
-    }
-
-    private fun normalizeContentType(type: String): String {
-        return when (type.trim().lowercase(Locale.ROOT)) {
-            "series", "show", "tv" -> "series"
-            "movie" -> "movie"
-            else -> type.trim().lowercase(Locale.ROOT)
-        }
-    }
-
-    private fun contentIdCandidates(contentId: String): Set<String> {
-        val raw = contentId.trim()
-        if (raw.isBlank()) return emptySet()
-
-        val parsed = parseContentIds(raw)
-        return buildSet {
-            add(raw.lowercase(Locale.ROOT))
-            parsed.imdb
-                ?.takeIf { it.isNotBlank() }
-                ?.let { add(it.lowercase(Locale.ROOT)) }
-            parsed.tmdb?.let { add("tmdb:$it") }
-            parsed.trakt?.let { add("trakt:$it") }
-        }
+        return copy(visibleItems = listFiltered)
     }
 }

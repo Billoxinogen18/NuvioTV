@@ -45,10 +45,14 @@ class StreamRepositoryImpl @Inject constructor(
         try {
             val addons = addonRepository.getInstalledAddons().first()
             
-            // Filter addons that support streams for this type
-            val streamAddons = addons.filter { addon ->
-                addon.supportsStreamResource(type)
+            // Filter addons that support streams for this type.
+            // Some manifests have inconsistent type declarations; fallback to all stream addons.
+            val allStreamAddons = addons.filter { addon ->
+                addon.resources.any { resource -> resource.name.equals("stream", ignoreCase = true) }
             }
+            val streamAddons = allStreamAddons
+                .filter { addon -> addon.supportsStreamResource(type) }
+                .ifEmpty { allStreamAddons }
 
             // Convert IMDB ID to TMDB ID if needed for plugins
             val tmdbId = tmdbService.ensureTmdbId(videoId, type)
@@ -69,7 +73,13 @@ class StreamRepositoryImpl @Inject constructor(
                 streamAddons.forEach { addon ->
                     launch {
                         try {
-                            val streamsResult = getStreamsFromAddon(addon.baseUrl, type, videoId)
+                            val addonVideoId = adaptStreamVideoIdForAddon(
+                                addon = addon,
+                                type = type,
+                                originalVideoId = videoId,
+                                tmdbId = tmdbId
+                            )
+                            val streamsResult = getStreamsFromAddon(addon.baseUrl, type, addonVideoId)
                             when (streamsResult) {
                                 is NetworkResult.Success -> {
                                     if (streamsResult.data.isNotEmpty()) {
@@ -214,13 +224,21 @@ class StreamRepositoryImpl @Inject constructor(
                                         notWebReady = null,
                                         bingeGroup = null,
                                         countryWhitelist = null,
-                                        proxyHeaders = ProxyHeaders(request = headers, response = null)
+                                        proxyHeaders = ProxyHeaders(request = headers, response = null),
+                                        videoHash = null,
+                                        videoSize = null,
+                                        filename = null
                                     )
                                 },
                                 infoHash = result.infoHash,
                                 fileIdx = null,
+                                sources = null,
                                 ytId = null,
-                                externalUrl = null
+                                externalUrl = null,
+                                quality = result.quality,
+                                size = result.size,
+                                seeders = result.seeders,
+                                peers = result.peers
                             )
                         }
                     )
@@ -292,9 +310,72 @@ class StreamRepositoryImpl @Inject constructor(
      * Check if addon supports stream resource for the given type
      */
     private fun Addon.supportsStreamResource(type: String): Boolean {
+        val requestedAliases = streamTypeAliases(type)
         return resources.any { resource ->
-            resource.name == "stream" && 
-            (resource.types.isEmpty() || resource.types.contains(type))
+            if (!resource.name.equals("stream", ignoreCase = true)) {
+                return@any false
+            }
+
+            val declaredTypes = resource.types.map { it.trim().lowercase() }
+            declaredTypes.isEmpty() ||
+                declaredTypes.any { declared ->
+                    declared in requestedAliases ||
+                        declared == "*" ||
+                        declared == "all" ||
+                        declared == "other"
+                }
+        }
+    }
+
+    private fun adaptStreamVideoIdForAddon(
+        addon: Addon,
+        type: String,
+        originalVideoId: String,
+        tmdbId: String?
+    ): String {
+        val streamPrefixes = addon.resources
+            .filter { it.name.equals("stream", ignoreCase = true) }
+            .filter { resource ->
+                val declaredTypes = resource.types.map { it.trim().lowercase() }
+                declaredTypes.isEmpty() || declaredTypes.any { it in streamTypeAliases(type) }
+            }
+            .flatMap { it.idPrefixes.orEmpty() }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
+        if (streamPrefixes.isEmpty()) return originalVideoId
+
+        val idMatch = Regex("^(.+):(\\d+):(\\d+)$").matchEntire(originalVideoId)
+        val baseId = idMatch?.groupValues?.getOrNull(1) ?: originalVideoId
+        val episodeSuffix = if (idMatch != null) {
+            ":${idMatch.groupValues[2]}:${idMatch.groupValues[3]}"
+        } else {
+            ""
+        }
+        val normalizedBaseId = baseId.lowercase()
+
+        val alreadyCompatible = streamPrefixes.any { prefix ->
+            normalizedBaseId.startsWith(prefix.removeSuffix(":").lowercase())
+        }
+        if (alreadyCompatible) return originalVideoId
+
+        val needsTmdbPrefix = streamPrefixes.any { prefix ->
+            val normalizedPrefix = prefix.removeSuffix(":").lowercase()
+            normalizedPrefix == "tmdb"
+        }
+        if (needsTmdbPrefix && !tmdbId.isNullOrBlank()) {
+            return "tmdb:$tmdbId$episodeSuffix"
+        }
+
+        return originalVideoId
+    }
+
+    private fun streamTypeAliases(type: String): Set<String> {
+        return when (type.trim().lowercase()) {
+            "series", "tv", "show" -> setOf("series", "tv", "show")
+            "movie", "film" -> setOf("movie", "film")
+            "anime" -> setOf("anime", "series", "tv", "show")
+            else -> setOf(type.trim().lowercase())
         }
     }
 

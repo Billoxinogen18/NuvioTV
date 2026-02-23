@@ -9,14 +9,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ThemeSettingsUiState(
-    val selectedTheme: AppTheme = AppTheme.WHITE,
-    val availableThemes: List<AppTheme> = listOf(AppTheme.WHITE) + AppTheme.entries.filterNot { it == AppTheme.WHITE }
+    val selectedTheme: AppTheme = AppTheme.CRIMSON,
+    val availableThemes: List<AppTheme> = AppTheme.entries
 )
 
 sealed class ThemeSettingsEvent {
@@ -33,18 +32,10 @@ class ThemeSettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            themeDataStore.selectedTheme
-                .distinctUntilChanged()
-                .collectLatest { theme ->
-                    _uiState.update { state ->
-                        if (state.selectedTheme == theme) state else state.copy(selectedTheme = theme)
-                    }
-                }
+            themeDataStore.selectedTheme.collectLatest { theme ->
+                _uiState.update { it.copy(selectedTheme = theme) }
+            }
         }
-    }
-
-    private fun currentTheme(): AppTheme {
-        return _uiState.value.selectedTheme
     }
 
     fun onEvent(event: ThemeSettingsEvent) {
@@ -54,7 +45,6 @@ class ThemeSettingsViewModel @Inject constructor(
     }
 
     private fun selectTheme(theme: AppTheme) {
-        if (currentTheme() == theme) return
         viewModelScope.launch {
             themeDataStore.setTheme(theme)
         }

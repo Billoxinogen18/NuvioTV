@@ -32,8 +32,6 @@ import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import androidx.compose.ui.res.stringResource
-import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.theme.NuvioColors
 
@@ -45,25 +43,24 @@ fun EpisodeRatingsSection(
     isLoading: Boolean,
     error: String?,
     modifier: Modifier = Modifier,
-    title: String = "Calificaciones",
+    title: String = "Ratings",
     upFocusRequester: FocusRequester? = null,
     firstItemFocusRequester: FocusRequester? = null
 ) {
     val seasonNumbers = remember(episodes) {
         episodes
             .mapNotNull { it.season }
-            .filter { it > 0 } // Nunca mostrar la temporada de especiales (S0)
+            .filter { it > 0 } // Never show specials season (S0)
             .distinct()
             .sorted()
     }
-    val seasonSignature = remember(seasonNumbers) { seasonNumbers.joinToString(",") }
-    val seasonFocusRequesters = remember(seasonNumbers) {
+    val seasonFocusRequesters = remember(seasonNumbers.joinToString(",")) {
         seasonNumbers.associateWith { FocusRequester() }
     }
     val defaultSeason = remember(seasonNumbers) {
         seasonNumbers.firstOrNull { it > 0 } ?: seasonNumbers.firstOrNull() ?: 0
     }
-    var selectedSeason by rememberSaveable(seasonSignature) {
+    var selectedSeason by rememberSaveable(seasonNumbers.joinToString(",")) {
         mutableIntStateOf(defaultSeason)
     }
 
@@ -77,25 +74,6 @@ fun EpisodeRatingsSection(
         episodes
             .filter { it.season == selectedSeason && it.episode != null }
             .sortedBy { it.episode }
-    }
-    val defaultChipColor = NuvioColors.BackgroundCard
-    val defaultChipTextColor = NuvioColors.TextSecondary
-    val seasonRatings = remember(episodesForSeason, ratings) {
-        episodesForSeason.mapNotNull { episode ->
-            val season = episode.season ?: return@mapNotNull null
-            val episodeNumber = episode.episode ?: return@mapNotNull null
-            val rating = ratings[season to episodeNumber]
-            val ratingText = rating?.let { String.format("%.1f", it) } ?: "—"
-            val chipColor = rating?.let(::ratingColor) ?: defaultChipColor
-            val chipTextColor = rating?.let(::ratingTextColor) ?: defaultChipTextColor
-            EpisodeRatingChipUi(
-                id = episode.id,
-                episodeNumber = episodeNumber,
-                ratingText = ratingText,
-                chipColor = chipColor,
-                chipTextColor = chipTextColor
-            )
-        }
     }
     val hasTitle = title.isNotBlank()
     val upFocusModifier = if (upFocusRequester != null) {
@@ -121,7 +99,7 @@ fun EpisodeRatingsSection(
         when {
             isLoading -> {
                 Text(
-                    text = "Cargando calificaciones de los episodios...",
+                    text = "Loading episode ratings...",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioColors.TextSecondary,
                     modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp)
@@ -137,7 +115,7 @@ fun EpisodeRatingsSection(
             }
             seasonNumbers.isEmpty() -> {
                 Text(
-                    text = "Las calificaciones de los episodios no están disponibles.",
+                    text = "Episode ratings are unavailable.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioColors.TextSecondary,
                     modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp)
@@ -194,7 +172,7 @@ fun EpisodeRatingsSection(
                 }
 
                 Text(
-                    text = "Temporada $selectedSeason • ${episodesForSeason.size} episodios",
+                    text = "Season $selectedSeason • ${episodesForSeason.size} episodes",
                     style = MaterialTheme.typography.labelSmall,
                     color = NuvioColors.TextTertiary,
                     modifier = Modifier.padding(horizontal = 48.dp, vertical = 2.dp)
@@ -205,7 +183,13 @@ fun EpisodeRatingsSection(
                     contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(seasonRatings, key = { it.id }) { episodeRating ->
+                    items(episodesForSeason, key = { it.id }) { episode ->
+                        val season = episode.season ?: return@items
+                        val episodeNumber = episode.episode ?: return@items
+                        val rating = ratings[season to episodeNumber]
+                        val ratingText = rating?.let { String.format("%.1f", it) } ?: "—"
+                        val chipColor = rating?.let(::ratingColor) ?: NuvioColors.BackgroundCard
+                        val chipTextColor = rating?.let(::ratingTextColor) ?: NuvioColors.TextSecondary
                         val selectedSeasonUpRequester = firstItemFocusRequester ?: seasonFocusRequesters[selectedSeason]
 
                         Card(
@@ -217,8 +201,8 @@ fun EpisodeRatingsSection(
                             },
                             shape = CardDefaults.shape(shape = RoundedCornerShape(14.dp)),
                             colors = CardDefaults.colors(
-                                containerColor = episodeRating.chipColor,
-                                focusedContainerColor = episodeRating.chipColor
+                                containerColor = chipColor,
+                                focusedContainerColor = chipColor
                             ),
                             border = CardDefaults.border(
                                 focusedBorder = Border(
@@ -236,14 +220,14 @@ fun EpisodeRatingsSection(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
-                                    text = "E${episodeRating.episodeNumber}",
+                                    text = "E$episodeNumber",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = episodeRating.chipTextColor
+                                    color = chipTextColor
                                 )
                                 Text(
-                                    text = episodeRating.ratingText,
+                                    text = ratingText,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = episodeRating.chipTextColor
+                                    color = chipTextColor
                                 )
                             }
                         }

@@ -119,13 +119,21 @@ fun LocalScraperResult.toStream(scraper: ScraperInfo): com.nuvio.tv.domain.model
         ytId = null,
         infoHash = infoHash,
         fileIdx = null,
+        sources = null,
         externalUrl = null,
         behaviorHints = StreamBehaviorHints(
             notWebReady = null,
             bingeGroup = "local-plugin-${scraper.id}",
             countryWhitelist = null,
-            proxyHeaders = headers?.let { ProxyHeaders(request = it, response = null) }
+            proxyHeaders = headers?.let { ProxyHeaders(request = it, response = null) },
+            videoHash = null,
+            videoSize = null,
+            filename = null
         ),
+        quality = quality,
+        size = size,
+        seeders = seeders,
+        peers = peers,
         addonName = scraper.name,
         addonLogo = scraper.logo
     )

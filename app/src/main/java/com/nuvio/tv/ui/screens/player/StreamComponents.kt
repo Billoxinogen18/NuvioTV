@@ -98,6 +98,19 @@ internal fun StreamItem(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    stream.viabilityLabel?.let { label ->
+                        val score = stream.viabilityScore ?: 0
+                        StreamTypeChip(
+                            text = "$label ${score}%",
+                            color = when {
+                                score >= 80 -> Color(0xFF4CAF50)
+                                score >= 65 -> Color(0xFF8BC34A)
+                                score >= 50 -> Color(0xFFFFC107)
+                                score >= 35 -> Color(0xFFFF9800)
+                                else -> Color(0xFFF44336)
+                            }
+                        )
+                    }
                     if (stream.isTorrent()) {
                         StreamTypeChip(text = stringResource(R.string.stream_type_torrent), color = NuvioColors.Secondary)
                     }

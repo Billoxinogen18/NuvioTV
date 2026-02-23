@@ -6,5 +6,6 @@ enum class AppTheme(val displayName: String) {
     VIOLET("Violeta"),
     EMERALD("Esmeralda"),
     AMBER("Ámbar"),
-    ROSE("Rosa")
+    ROSE("Rosa"),
+    WHITE("Blanco")
 }

@@ -61,6 +61,9 @@
 -keep class com.nuvio.tv.core.plugin.** { *; }
 -keepclassmembers class com.nuvio.tv.core.plugin.** { *; }
 
+# ── jlibtorrent ────────────────────────────────────────────────────────────────
+-keep class com.frostwire.jlibtorrent.swig.libtorrent_jni { *; }
+
 # ── ExoPlayer / Media3 ────────────────────────────────────────────────────────
 -dontwarn androidx.media3.**
 -keep class androidx.media3.** { *; }

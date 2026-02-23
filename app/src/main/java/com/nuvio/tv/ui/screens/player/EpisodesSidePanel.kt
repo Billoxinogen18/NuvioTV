@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -66,8 +67,6 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
-import androidx.compose.ui.res.stringResource
-import com.nuvio.tv.R
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -94,10 +93,11 @@ internal fun EpisodesSidePanel(
                 episodesFocusRequester.requestFocus()
             }
         } catch (_: Exception) {
-            // El focus requester puede no estar listo todavía
+            // Focus requester may not be ready yet
         }
     }
 
+   
     LaunchedEffect(
         uiState.showEpisodeStreams,
         uiState.isLoadingEpisodeStreams,
@@ -109,7 +109,7 @@ internal fun EpisodesSidePanel(
         runCatching { streamsFocusRequester.requestFocus() }
     }
 
-    // Panel derecho únicamente
+    // Right panel only (scrim is handled in PlayerScreen)
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -118,45 +118,45 @@ internal fun EpisodesSidePanel(
             .background(NuvioColors.BackgroundElevated)
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (uiState.showEpisodeStreams) "Enlaces" else "Episodios",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = NuvioColors.TextPrimary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (uiState.showEpisodeStreams) "Streams" else "Episodes",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = NuvioColors.TextPrimary
+                    )
 
-                DialogButton(
-                    text = "Cerrar",
-                    onClick = onClose,
-                    isPrimary = false
-                )
-            }
+                    DialogButton(
+                        text = "Close",
+                        onClick = onClose,
+                        isPrimary = false
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-            if (uiState.showEpisodeStreams) {
-                EpisodeStreamsView(
-                    uiState = uiState,
-                    streamsFocusRequester = streamsFocusRequester,
-                    onBackToEpisodes = onBackToEpisodes,
-                    onReload = onReloadEpisodeStreams,
-                    onAddonFilterSelected = onAddonFilterSelected,
-                    onStreamSelected = onStreamSelected
-                )
-            } else {
-                EpisodesListView(
-                    uiState = uiState,
-                    episodesFocusRequester = episodesFocusRequester,
-                    onSeasonSelected = onSeasonSelected,
-                    onEpisodeSelected = onEpisodeSelected
-                )
+                if (uiState.showEpisodeStreams) {
+                    EpisodeStreamsView(
+                        uiState = uiState,
+                        streamsFocusRequester = streamsFocusRequester,
+                        onBackToEpisodes = onBackToEpisodes,
+                        onReload = onReloadEpisodeStreams,
+                        onAddonFilterSelected = onAddonFilterSelected,
+                        onStreamSelected = onStreamSelected
+                    )
+                } else {
+                    EpisodesListView(
+                        uiState = uiState,
+                        episodesFocusRequester = episodesFocusRequester,
+                        onSeasonSelected = onSeasonSelected,
+                        onEpisodeSelected = onEpisodeSelected
+                    )
+                }
             }
         }
-    }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -169,18 +169,18 @@ private fun EpisodeStreamsView(
     onAddonFilterSelected: (String?) -> Unit,
     onStreamSelected: (Stream) -> Unit
 ) {
-    // Enlaces para el episodio seleccionado
+    // Streams for selected episode
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         DialogButton(
-            text = "Atrás",
+            text = "Back",
             onClick = onBackToEpisodes,
             isPrimary = false
         )
         DialogButton(
-            text = "Recargar",
+            text = "Reload",
             onClick = onReload,
             isPrimary = false
         )
@@ -213,8 +213,7 @@ private fun EpisodeStreamsView(
         AddonFilterChips(
             addons = uiState.episodeAvailableAddons,
             selectedAddon = uiState.episodeSelectedAddonFilter,
-            onAddonSelected = onAddonFilterSelected,
-            isMoreAddonsLoading = uiState.isMoreEpisodeAddonsLoading
+            onAddonSelected = onAddonFilterSelected
         )
     }
 
@@ -234,7 +233,7 @@ private fun EpisodeStreamsView(
 
         uiState.episodeStreamsError != null -> {
             Text(
-                text = uiState.episodeStreamsError ?: "Error al cargar los enlaces",
+                text = uiState.episodeStreamsError ?: "Failed to load streams",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White.copy(alpha = 0.85f)
             )
@@ -242,7 +241,7 @@ private fun EpisodeStreamsView(
 
         uiState.episodeFilteredStreams.isEmpty() -> {
             Text(
-                text = "No se encontraron enlaces",
+                text = "No streams found",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White.copy(alpha = 0.7f)
             )
@@ -319,7 +318,7 @@ private fun EpisodesListView(
 
         uiState.episodesError != null -> {
             Text(
-                text = uiState.episodesError ?: "Error al cargar los episodios",
+                text = uiState.episodesError ?: "Failed to load episodes",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White.copy(alpha = 0.85f)
             )
@@ -327,7 +326,7 @@ private fun EpisodesListView(
 
         uiState.episodes.isEmpty() -> {
             Text(
-                text = "No hay episodios disponibles",
+                text = "No episodes available",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White.copy(alpha = 0.7f)
             )
@@ -437,7 +436,7 @@ private fun EpisodesSeasonTabs(
                     style = MaterialTheme.typography.labelLarge,
                     color = when {
                         isSelected -> Color.Black
-                        isFocused -> NuvioColors.OnSecondary
+                        isFocused -> NuvioColors.OnPrimary
                         else -> NuvioTheme.extendedColors.textSecondary
                     },
                     modifier = Modifier.padding(vertical = 10.dp, horizontal = 20.dp)
@@ -496,7 +495,7 @@ private fun EpisodeItem(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Top
         ) {
-            // Miniatura con distintivo de episodio
+            // Thumbnail with episode badge
             Box(
                 modifier = Modifier
                     .width(130.dp)
@@ -548,7 +547,7 @@ private fun EpisodeItem(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = "Actual",
+                            contentDescription = "Current",
                             tint = Color.White,
                             modifier = Modifier.size(14.dp)
                         )
@@ -556,7 +555,7 @@ private fun EpisodeItem(
                 }
             }
 
-            // Información del episodio
+            // Episode info
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)

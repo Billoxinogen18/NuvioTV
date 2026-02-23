@@ -1,7 +1,6 @@
 package com.nuvio.tv.core.sync
 
 import android.util.Log
-import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.data.local.LibraryPreferences
 import com.nuvio.tv.data.local.TraktAuthDataStore
@@ -23,25 +22,20 @@ private const val TAG = "LibrarySyncService"
 
 @Singleton
 class LibrarySyncService @Inject constructor(
-    private val authManager: AuthManager,
     private val postgrest: Postgrest,
     private val libraryPreferences: LibraryPreferences,
     private val traktAuthDataStore: TraktAuthDataStore,
     private val profileManager: ProfileManager
 ) {
-    /**
-     * Sube la biblioteca local a Supabase si el usuario no usa Trakt.
-     */
     suspend fun pushToRemote(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // Si Trakt está conectado, delegamos la sincronización a ellos
             if (traktAuthDataStore.isAuthenticated.first()) {
-                Log.d(TAG, "Trakt conectado, omitiendo subida de biblioteca a Supabase")
+                Log.d(TAG, "Trakt connected, skipping library push")
                 return@withContext Result.success(Unit)
             }
 
             val items = libraryPreferences.getAllItems()
-            Log.d(TAG, "pushToRemote: Sincronizando ${items.size} elementos locales")
+            Log.d(TAG, "pushToRemote: ${items.size} local library items to push")
 
             val profileId = profileManager.activeProfileId.value
             val params = buildJsonObject {
@@ -66,25 +60,20 @@ class LibrarySyncService @Inject constructor(
                 })
                 put("p_profile_id", profileId)
             }
-            withJwtRefreshRetry {
-                postgrest.rpc("sync_push_library", params)
-            }
+            postgrest.rpc("sync_push_library", params)
 
-            Log.d(TAG, "Biblioteca sincronizada (${items.size} elementos) para el perfil $profileId")
+            Log.d(TAG, "Pushed ${items.size} library items to remote for profile $profileId")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Error al subir la biblioteca a la nube", e)
+            Log.e(TAG, "Failed to push library to remote", e)
             Result.failure(e)
         }
     }
 
-    /**
-     * Descarga la biblioteca desde Supabase para el perfil activo.
-     */
     suspend fun pullFromRemote(): Result<List<SavedLibraryItem>> = withContext(Dispatchers.IO) {
         try {
             if (traktAuthDataStore.isAuthenticated.first()) {
-                Log.d(TAG, "Trakt conectado, omitiendo descarga de biblioteca desde Supabase")
+                Log.d(TAG, "Trakt connected, skipping library pull")
                 return@withContext Result.success(emptyList())
             }
 
@@ -92,12 +81,10 @@ class LibrarySyncService @Inject constructor(
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
             }
-            val response = withJwtRefreshRetry {
-                postgrest.rpc("sync_pull_library", params)
-            }
+            val response = postgrest.rpc("sync_pull_library", params)
             val remote = response.decodeList<SupabaseLibraryItem>()
 
-            Log.d(TAG, "pullFromRemote: Se obtuvieron ${remote.size} elementos desde Supabase para el perfil $profileId")
+            Log.d(TAG, "pullFromRemote: fetched ${remote.size} library items from Supabase for profile $profileId")
 
             Result.success(remote.map { entry ->
                 SavedLibraryItem(
@@ -115,7 +102,7 @@ class LibrarySyncService @Inject constructor(
                 )
             })
         } catch (e: Exception) {
-            Log.e(TAG, "Error al descargar la biblioteca desde la nube", e)
+            Log.e(TAG, "Failed to pull library from remote", e)
             Result.failure(e)
         }
     }

@@ -1,11 +1,8 @@
-@file:OptIn(
-    androidx.tv.material3.ExperimentalTvMaterial3Api::class,
-    androidx.compose.ui.ExperimentalComposeUiApi::class
-)
-
 package com.nuvio.tv.ui.screens.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -18,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -37,15 +33,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.nuvio.tv.R
 import androidx.tv.material3.Border
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.tv.material3.Card
@@ -75,7 +70,7 @@ fun GridHomeContent(
         initialFirstVisibleItemScrollOffset = gridFocusState.verticalScrollOffset
     )
 
-    // Guardar el estado del scroll al salir
+    // Save scroll state when leaving
     DisposableEffect(Unit) {
         onDispose {
             onSaveGridFocusState(
@@ -85,14 +80,12 @@ fun GridHomeContent(
         }
     }
 
-    // Desplazamiento para los índices de sección cuando hay contenido en "Continuar viendo"
-    val gridItems = uiState.gridItems
-    val continueWatchingItems = uiState.continueWatchingItems
-    val continueWatchingOffset = if (continueWatchingItems.isNotEmpty()) 1 else 0
+    // Offset for section indices when continue watching is present
+    val continueWatchingOffset = if (uiState.continueWatchingItems.isNotEmpty()) 1 else 0
 
-    // Construir el mapeo de índice a sección para el encabezado persistente (sticky header)
-    val sectionMapping = remember(gridItems, continueWatchingOffset) {
-        buildSectionMapping(gridItems, continueWatchingOffset)
+    // Build index-to-section mapping for sticky header
+    val sectionMapping = remember(uiState.gridItems, continueWatchingOffset) {
+        buildSectionMapping(uiState.gridItems, continueWatchingOffset)
     }
 
     val currentSectionName by remember(gridState, sectionMapping) {
@@ -101,13 +94,13 @@ fun GridHomeContent(
         }
     }
 
-    // Pre-calcular si existe el Hero para evitar escaneos de lista repetidos
-    val hasHero = remember(gridItems) {
-        gridItems.firstOrNull() is GridItem.Hero
+    // Pre-compute whether hero exists to avoid repeated list scan in derivedStateOf
+    val hasHero = remember(uiState.gridItems) {
+        uiState.gridItems.firstOrNull() is GridItem.Hero
     }
     val topPadding = if (hasHero) 0.dp else 24.dp
 
-    // Determinar si se ha hecho scroll pasando el Hero
+    // Determine if hero is scrolled past
     val isScrolledPastHero by remember(hasHero) {
         derivedStateOf {
             if (hasHero) {
@@ -122,9 +115,9 @@ fun GridHomeContent(
     }
     val heroFocusRequester = remember { FocusRequester() }
     val firstGridItemFocusRequester = remember { FocusRequester() }
-    val hasContinueWatching = continueWatchingItems.isNotEmpty()
-    val hasStandaloneFocusableGridItem = remember(gridItems) {
-        gridItems.any { it is GridItem.Content || it is GridItem.SeeAll }
+    val hasContinueWatching = uiState.continueWatchingItems.isNotEmpty()
+    val hasStandaloneFocusableGridItem = remember(uiState.gridItems) {
+        uiState.gridItems.any { it is GridItem.Content || it is GridItem.SeeAll }
     }
 
     LaunchedEffect(
@@ -132,7 +125,7 @@ fun GridHomeContent(
         hasHero,
         hasContinueWatching,
         hasStandaloneFocusableGridItem,
-            gridItems.size
+        uiState.gridItems.size
     ) {
         if (!shouldRequestInitialFocus) return@LaunchedEffect
         if (hasContinueWatching && !hasHero) return@LaunchedEffect
@@ -165,9 +158,8 @@ fun GridHomeContent(
         ) {
             var continueWatchingInserted = false
             var firstGridFocusableAssigned = false
-            val contentOccurrencesByCatalogAndId = mutableMapOf<String, Int>()
 
-            gridItems.forEach { gridItem ->
+            uiState.gridItems.forEachIndexed { index, gridItem ->
                 when (gridItem) {
                     is GridItem.Hero -> {
                         item(
@@ -190,8 +182,8 @@ fun GridHomeContent(
                     }
 
                     is GridItem.SectionDivider -> {
-                        // Insertar "Continuar viendo" antes del primer divisor de sección
-                        if (!continueWatchingInserted && continueWatchingItems.isNotEmpty()) {
+                        // Insert continue watching before the first section divider
+                        if (!continueWatchingInserted && uiState.continueWatchingItems.isNotEmpty()) {
                             continueWatchingInserted = true
                             item(
                                 key = "continue_watching",
@@ -199,7 +191,7 @@ fun GridHomeContent(
                                 contentType = "continue_watching"
                             ) {
                                 GridContinueWatchingSection(
-                                    items = continueWatchingItems,
+                                    items = uiState.continueWatchingItems,
                                     focusedItemIndex = if (shouldRequestInitialFocus && !hasHero) 0 else -1,
                                     onItemClick = { item ->
                                         onContinueWatchingClick(item)
@@ -238,7 +230,7 @@ fun GridHomeContent(
                         }
 
                         item(
-                            key = "divider_${gridItem.catalogId}_${gridItem.addonId}_${gridItem.type}",
+                            key = "divider_${index}_${gridItem.catalogId}_${gridItem.addonId}_${gridItem.type}",
                             span = { GridItemSpan(maxLineSpan) },
                             contentType = "divider"
                         ) {
@@ -260,11 +252,8 @@ fun GridHomeContent(
                         } else {
                             null
                         }
-                        val occurrenceBaseKey = "${gridItem.catalogId}|${gridItem.item.id}"
-                        val occurrence = contentOccurrencesByCatalogAndId.getOrDefault(occurrenceBaseKey, 0)
-                        contentOccurrencesByCatalogAndId[occurrenceBaseKey] = occurrence + 1
                         item(
-                            key = "content_${gridItem.catalogId}_${gridItem.item.id}_$occurrence",
+                            key = "content_${index}_${gridItem.catalogId}_${gridItem.item.id}",
                             span = { GridItemSpan(1) },
                             contentType = "content"
                         ) {
@@ -317,14 +306,14 @@ fun GridHomeContent(
                 }
             }
 
-            if (!continueWatchingInserted && continueWatchingItems.isNotEmpty()) {
+            if (!continueWatchingInserted && uiState.continueWatchingItems.isNotEmpty()) {
                 item(
                     key = "continue_watching_fallback",
                     span = { GridItemSpan(maxLineSpan) },
                     contentType = "continue_watching"
                 ) {
                     GridContinueWatchingSection(
-                        items = continueWatchingItems,
+                        items = uiState.continueWatchingItems,
                         focusedItemIndex = if (shouldRequestInitialFocus && !hasHero) 0 else -1,
                         onItemClick = { item ->
                             onContinueWatchingClick(item)
@@ -363,7 +352,7 @@ fun GridHomeContent(
             }
         }
 
-        // Superposición del encabezado persistente (Sticky header)
+        // Sticky header overlay
         AnimatedVisibility(
             visible = isScrolledPastHero && currentSectionName != null,
             enter = fadeIn(),
@@ -416,11 +405,17 @@ private fun StickyCategoryHeader(
             .background(headerGradient)
             .padding(horizontal = 48.dp, vertical = 12.dp)
     ) {
-        Text(
-            text = sectionName,
-            style = MaterialTheme.typography.titleLarge,
-            color = NuvioColors.TextPrimary
-        )
+        Crossfade(
+            targetState = sectionName,
+            animationSpec = tween(150),
+            label = "sectionNameCrossfade"
+        ) { name ->
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleLarge,
+                color = NuvioColors.TextPrimary
+            )
+        }
     }
 }
 
@@ -466,13 +461,13 @@ private fun SeeAllGridCard(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Ver todo",
+                    contentDescription = "See All",
                     modifier = Modifier.size(32.dp),
                     tint = NuvioColors.TextSecondary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Ver todo",
+                    text = "See All",
                     style = MaterialTheme.typography.titleSmall,
                     color = NuvioColors.TextSecondary
                 )
@@ -481,7 +476,7 @@ private fun SeeAllGridCard(
     }
 }
 
-// Utilidades de mapeo de secciones
+// Section mapping utilities
 
 private data class SectionInfo(
     val catalogName: String,

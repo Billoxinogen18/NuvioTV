@@ -139,6 +139,7 @@ configurations.all {
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.02.00")
+    val jlibtorrentVersion = "2.0.12.7"
 
     baselineProfile(project(":benchmark"))
     implementation(libs.androidx.core.ktx)
@@ -232,6 +233,13 @@ dependencies {
     // QR code + local server for addon management
     implementation(libs.nanohttpd)
     implementation(libs.zxing.core)
+
+    // Native BitTorrent engine (libtorrent via jlibtorrent)
+    implementation("com.frostwire:jlibtorrent:$jlibtorrentVersion")
+    implementation("com.frostwire:jlibtorrent-android-arm:$jlibtorrentVersion")
+    implementation("com.frostwire:jlibtorrent-android-arm64:$jlibtorrentVersion")
+    implementation("com.frostwire:jlibtorrent-android-x86:$jlibtorrentVersion")
+    implementation("com.frostwire:jlibtorrent-android-x86_64:$jlibtorrentVersion")
 
     // Supabase
     implementation(platform(libs.supabase.bom))

@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.util.Locale
 import javax.inject.Inject
 
@@ -211,9 +213,12 @@ class SearchViewModel @Inject constructor(
                 }
             }
 
+            val loadSemaphore = Semaphore(permits = 6)
             val jobs = searchTargets.map { (addon, catalog) ->
                 viewModelScope.launch {
-                    loadCatalog(addon, catalog, query)
+                    loadSemaphore.withPermit {
+                        loadCatalog(addon, catalog, query)
+                    }
                 }
             }
             pendingCatalogResponses = jobs.size

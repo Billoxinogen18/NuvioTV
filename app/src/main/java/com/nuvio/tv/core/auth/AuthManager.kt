@@ -61,7 +61,7 @@ class AuthManager @Inject constructor(
                                 cachedEffectiveUserSourceUserId = null
                             }
                             if (user.email.isNullOrBlank()) {
-                                _authState.value = AuthState.SignedOut
+                                _authState.value = AuthState.Anonymous(userId = user.id)
                             } else {
                                 _authState.value = AuthState.FullAccount(userId = user.id, email = user.email!!)
                             }
@@ -100,6 +100,7 @@ class AuthManager @Inject constructor(
 
     val currentUserId: String?
         get() = when (val state = _authState.value) {
+            is AuthState.Anonymous -> state.userId
             is AuthState.FullAccount -> state.userId
             else -> null
         }
@@ -191,11 +192,15 @@ class AuthManager @Inject constructor(
             return Result.success(Unit)
         }
 
+        return signInAnonymously()
+    }
+
+    suspend fun signInAnonymously(): Result<Unit> {
         return try {
             auth.signInAnonymously()
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "QR anonymous sign in failed", e)
+            Log.e(TAG, "Anonymous sign in failed", e)
             Result.failure(e)
         }
     }

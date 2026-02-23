@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalTvMaterial3Api::class)
-
 package com.nuvio.tv.ui.screens.account
 
 import android.os.Build
@@ -85,7 +83,7 @@ class AccountViewModel @Inject constructor(
                     )
                 }
                 updateEffectiveOwnerId(state)
-                if (state is AuthState.FullAccount) {
+                if (state is AuthState.FullAccount || state is AuthState.Anonymous) {
                     loadConnectedStats()
                     loadSyncOverview()
                 }
@@ -130,9 +128,7 @@ class AccountViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null) }
             authManager.signInWithEmail(email, password).fold(
                 onSuccess = {
-                    pullRemoteData().onFailure { e ->
-                        Log.e("AccountViewModel", "signIn: pullRemoteData failed, continuing signed-in flow", e)
-                    }
+                    pullRemoteData()
                     loadConnectedStats()
                     _uiState.update { it.copy(isLoading = false) }
                 },
@@ -147,8 +143,10 @@ class AccountViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             if (!authManager.isAuthenticated) {
-                _uiState.update { it.copy(isLoading = false, error = "Sign in with an account first.") }
-                return@launch
+                authManager.signInAnonymously().onFailure { e ->
+                    _uiState.update { it.copy(isLoading = false, error = userFriendlyError(e)) }
+                    return@launch
+                }
             }
             pushLocalDataToRemote()
             syncRepository.generateSyncCode(pin).fold(
@@ -180,16 +178,16 @@ class AccountViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             if (!authManager.isAuthenticated) {
-                _uiState.update { it.copy(isLoading = false, error = "Sign in with an account first.") }
-                return@launch
+                authManager.signInAnonymously().onFailure { e ->
+                    _uiState.update { it.copy(isLoading = false, error = userFriendlyError(e)) }
+                    return@launch
+                }
             }
             syncRepository.claimSyncCode(code, pin, Build.MODEL).fold(
                 onSuccess = { result ->
                     if (result.success) {
                         authManager.clearEffectiveUserIdCache()
-                        pullRemoteData().onFailure { e ->
-                            Log.e("AccountViewModel", "claimSyncCode: pullRemoteData failed, continuing", e)
-                        }
+                        pullRemoteData()
                         updateEffectiveOwnerId(_uiState.value.authState)
                         _uiState.update { it.copy(isLoading = false, syncClaimSuccess = true) }
                     } else {
@@ -254,7 +252,7 @@ class AccountViewModel @Inject constructor(
                     qrLoginUrl = null,
                     qrLoginNonce = nonce,
                     qrLoginBitmap = null,
-                    qrLoginStatus = "Preparando inicio de sesión por QR...",
+                    qrLoginStatus = "Preparing QR login...",
                     qrLoginExpiresAtMillis = null
                 )
             }
@@ -264,12 +262,11 @@ class AccountViewModel @Inject constructor(
                         it.copy(
                             isLoading = false,
                             error = userFriendlyError(e),
-                            qrLoginStatus = "Fallo al autenticar el dispositivo"
+                            qrLoginStatus = "Failed to authenticate device"
                         )
                     }
                     return@launch
                 }
-                return@launch
             }
             authManager.startTvLoginSession(
                 deviceNonce = nonce,
@@ -285,7 +282,7 @@ class AccountViewModel @Inject constructor(
                             qrLoginCode = result.code,
                             qrLoginUrl = result.webUrl,
                             qrLoginBitmap = qrBitmap,
-                            qrLoginStatus = "Escanea el QR e inicia sesión en tu teléfono",
+                            qrLoginStatus = "Scan QR and sign in on your phone",
                             qrLoginExpiresAtMillis = expiresAtMillis,
                             qrLoginPollIntervalSeconds = result.pollIntervalSeconds.coerceAtLeast(2)
                         )
@@ -297,7 +294,7 @@ class AccountViewModel @Inject constructor(
                         it.copy(
                             isLoading = false,
                             error = userFriendlyError(e),
-                            qrLoginStatus = "Fallo al iniciar sesión por QR"
+                            qrLoginStatus = "Failed to start QR login"
                         )
                     }
                 }
@@ -316,21 +313,19 @@ class AccountViewModel @Inject constructor(
             val current = _uiState.value
             val code = current.qrLoginCode ?: return@launch
             val nonce = current.qrLoginNonce ?: return@launch
-            _uiState.update { it.copy(isLoading = true, error = null, qrLoginStatus = "Iniciando sesión...") }
+            _uiState.update { it.copy(isLoading = true, error = null, qrLoginStatus = "Signing you in...") }
             authManager.exchangeTvLoginSession(code = code, deviceNonce = nonce).fold(
                 onSuccess = {
-                    pullRemoteData().onFailure { e ->
-                        Log.e("AccountViewModel", "exchangeQrLogin: pullRemoteData failed, continuing", e)
-                    }
+                    pullRemoteData()
                     loadConnectedStats()
-                    _uiState.update { it.copy(isLoading = false, qrLoginStatus = "Sesión iniciada correctamente") }
+                    _uiState.update { it.copy(isLoading = false, qrLoginStatus = "Signed in successfully") }
                 },
                 onFailure = { e ->
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             error = userFriendlyError(e),
-                            qrLoginStatus = "No se pudo completar el inicio de sesión por QR"
+                            qrLoginStatus = "Could not complete QR sign in"
                         )
                     }
                 }
@@ -354,6 +349,7 @@ class AccountViewModel @Inject constructor(
 
     private suspend fun updateEffectiveOwnerId(state: AuthState) {
         val currentUserId = when (state) {
+            is AuthState.Anonymous -> state.userId
             is AuthState.FullAccount -> state.userId
             else -> null
         }
@@ -427,7 +423,7 @@ class AccountViewModel @Inject constructor(
                     val remote = response.profiles[pidStr]
                     ProfileSyncStats(
                         profileId = pid,
-                        profileName = local?.name ?: remote?.name ?: "Perfil $pid",
+                        profileName = local?.name ?: remote?.name ?: "Profile $pid",
                         avatarColorHex = local?.avatarColorHex ?: remote?.color ?: "#1E88E5",
                         addons = response.addons[pidStr] ?: 0,
                         plugins = response.plugins[pidStr] ?: 0,
@@ -464,51 +460,51 @@ class AccountViewModel @Inject constructor(
         Log.w("AccountViewModel", "Raw error: $compactRaw")
 
         return when {
-            // PIN errors
-            message.contains("incorrect pin") || message.contains("invalid pin") || message.contains("wrong pin") -> "PIN incorrecto."
+            // PIN errors (from PG RAISE EXCEPTION or any wrapper)
+            message.contains("incorrect pin") || message.contains("invalid pin") || message.contains("wrong pin") -> "Incorrect PIN."
 
             // Sync code errors
-            message.contains("expired") -> "El código de sincronización ha expirado."
-            message.contains("invalid") && message.contains("code") -> "Código de sincronización inválido."
-            message.contains("not found") || message.contains("no sync code") -> "Código de sincronización no encontrado."
-            message.contains("already linked") -> "El dispositivo ya está vinculado."
-            message.contains("empty response") -> "Algo salió mal. Por favor, inténtalo de nuevo."
+            message.contains("expired") -> "Sync code has expired."
+            message.contains("invalid") && message.contains("code") -> "Invalid sync code."
+            message.contains("not found") || message.contains("no sync code") -> "Sync code not found."
+            message.contains("already linked") -> "Device is already linked."
+            message.contains("empty response") -> "Something went wrong. Please try again."
 
             // Auth errors
-            message.contains("invalid login credentials") -> "Correo o contraseña incorrectos."
-            message.contains("email not confirmed") -> "Por favor, confirma tu correo primero."
-            message.contains("user already registered") -> "Ya existe una cuenta con este correo."
-            message.contains("invalid email") -> "Por favor, ingresa un correo electrónico válido."
-            message.contains("password") && message.contains("short") -> "La contraseña es muy corta."
-            message.contains("password") && message.contains("weak") -> "La contraseña es muy débil."
-            message.contains("signup is disabled") -> "El registro está deshabilitado actualmente."
-            message.contains("rate limit") || message.contains("too many requests") -> "Demasiados intentos. Por favor, inténtalo más tarde."
-            message.contains("tv login") && message.contains("expired") -> "El inicio de sesión por QR expiró. Por favor, inténtalo de nuevo."
-            message.contains("tv login") && message.contains("invalid") -> "Código de inicio de sesión QR inválido."
-            message.contains("tv login") && message.contains("nonce") -> "Este inicio de sesión por QR se solicitó desde otro dispositivo."
+            message.contains("invalid login credentials") -> "Incorrect email or password."
+            message.contains("email not confirmed") -> "Please confirm your email first."
+            message.contains("user already registered") -> "An account with this email already exists."
+            message.contains("invalid email") -> "Please enter a valid email address."
+            message.contains("password") && message.contains("short") -> "Password is too short."
+            message.contains("password") && message.contains("weak") -> "Password is too weak."
+            message.contains("signup is disabled") -> "Sign up is currently disabled."
+            message.contains("rate limit") || message.contains("too many requests") -> "Too many attempts. Please try again later."
+            message.contains("tv login") && message.contains("expired") -> "QR login expired. Please try again."
+            message.contains("tv login") && message.contains("invalid") -> "Invalid QR login code."
+            message.contains("tv login") && message.contains("nonce") -> "This QR login was requested from another device."
             message.contains("start_tv_login_session") && message.contains("could not find the function") ->
-                "El servicio de inicio de sesión QR está desactualizado. Vuelve a aplicar la configuración SQL."
+                "QR login service is outdated. Reapply TV login SQL setup."
             message.contains("gen_random_bytes") && message.contains("does not exist") ->
-                "Falta configuración en el servidor para el QR. Actualiza la configuración SQL."
+                "QR login backend is missing setup. Update TV login SQL setup."
             message.contains("invalid tv login redirect base url") ->
-                "La URL de inicio de sesión QR está mal configurada."
+                "QR login URL is misconfigured."
             message.contains("invalid device nonce") ->
-                "La solicitud de QR fue inválida. Por favor, reintenta."
+                "QR login request was invalid. Please retry."
 
             // Network errors
-            message.contains("unable to resolve host") || message.contains("no address associated") -> "Sin conexión a internet."
-            message.contains("timeout") || message.contains("timed out") -> "Tiempo de espera agotado. Por favor, inténtalo de nuevo."
-            message.contains("connection refused") || message.contains("connect failed") -> "No se pudo conectar al servidor."
+            message.contains("unable to resolve host") || message.contains("no address associated") -> "No internet connection."
+            message.contains("timeout") || message.contains("timed out") -> "Connection timed out. Please try again."
+            message.contains("connection refused") || message.contains("connect failed") -> "Could not connect to server."
 
             // Auth state
-            message.contains("not authenticated") -> "Por favor, inicia sesión primero."
+            message.contains("not authenticated") -> "Please sign in first."
 
-            // Supabase HTTP errors
-            message.contains("404") || message.contains("could not find") -> "Servicio no disponible. Por favor, inténtalo más tarde."
-            message.contains("400") || message.contains("bad request") -> "Solicitud inválida. Por favor, revisa los datos ingresados."
+            // Supabase HTTP errors (e.g. 404 for missing RPC, 400 for bad params)
+            message.contains("404") || message.contains("could not find") -> "Service unavailable. Please try again later."
+            message.contains("400") || message.contains("bad request") -> "Invalid request. Please check your input."
 
             // Fallback
-            else -> "Ocurrió un error inesperado."
+            else -> "An unexpected error occurred."
         }
     }
 
@@ -545,10 +541,10 @@ class AccountViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         qrLoginStatus = when (normalizedStatus) {
-                            "approved" -> "Inicio de sesión aprobado. Finalizando..."
-                            "pending" -> "Esperando aprobación en tu teléfono..."
-                            "expired" -> "El inicio de sesión por QR expiró. Genera un nuevo código."
-                            else -> "Estado: ${result.status}"
+                            "approved" -> "Login approved. Finishing sign in..."
+                            "pending" -> "Waiting for approval on your phone..."
+                            "expired" -> "QR login expired. Generate a new code."
+                            else -> "Status: ${result.status}"
                         },
                         qrLoginExpiresAtMillis = expiresAtMillis ?: it.qrLoginExpiresAtMillis,
                         qrLoginPollIntervalSeconds = (result.pollIntervalSeconds ?: it.qrLoginPollIntervalSeconds).coerceAtLeast(2)
@@ -576,13 +572,13 @@ class AccountViewModel @Inject constructor(
         watchedItemsSyncService.pushToRemote()
     }
 
-    private suspend fun pullRemoteData(): Result<Unit> {
+    private suspend fun pullRemoteData() {
         try {
             pluginManager.isSyncingFromRemote = true
             val remotePluginUrls = pluginSyncService.getRemoteRepoUrls().getOrElse { throw it }
             pluginManager.reconcileWithRemoteRepoUrls(
                 remoteUrls = remotePluginUrls,
-                removeMissingLocal = true
+                removeMissingLocal = false
             )
             pluginManager.isSyncingFromRemote = false
 
@@ -590,13 +586,12 @@ class AccountViewModel @Inject constructor(
             val remoteAddonUrls = addonSyncService.getRemoteAddonUrls().getOrElse { throw it }
             addonRepository.reconcileWithRemoteAddonUrls(
                 remoteUrls = remoteAddonUrls,
-                removeMissingLocal = true
+                removeMissingLocal = false
             )
             addonRepository.isSyncingFromRemote = false
 
-            val isPrimaryProfile = profileManager.activeProfileId.value == 1
-            val isTraktConnected = isPrimaryProfile && traktAuthDataStore.isAuthenticated.first()
-            Log.d("AccountViewModel", "pullRemoteData: isTraktConnected=$isTraktConnected isPrimaryProfile=$isPrimaryProfile")
+            val isTraktConnected = traktAuthDataStore.isAuthenticated.first()
+            Log.d("AccountViewModel", "pullRemoteData: isTraktConnected=$isTraktConnected")
             if (!isTraktConnected) {
                 watchProgressRepository.isSyncingFromRemote = true
                 val remoteEntries = watchProgressSyncService.pullFromRemote().getOrElse { throw it }
@@ -623,13 +618,12 @@ class AccountViewModel @Inject constructor(
                 watchedItemsPreferences.replaceWithRemoteItems(remoteWatchedItems)
                 Log.d("AccountViewModel", "pullRemoteData: reconciled local watched items with ${remoteWatchedItems.size} remote items")
             }
-            return Result.success(Unit)
         } catch (e: Exception) {
             pluginManager.isSyncingFromRemote = false
             addonRepository.isSyncingFromRemote = false
             watchProgressRepository.isSyncingFromRemote = false
             libraryRepository.isSyncingFromRemote = false
-            return Result.failure(e)
+            throw e
         }
     }
 

@@ -14,8 +14,16 @@ data class Stream(
     val ytId: String?,
     val infoHash: String?,
     val fileIdx: Int?,
+    val sources: List<String>? = null,
     val externalUrl: String?,
     val behaviorHints: StreamBehaviorHints?,
+    val quality: String? = null,
+    val size: String? = null,
+    val seeders: Int? = null,
+    val peers: Int? = null,
+    val viabilityScore: Int? = null,
+    val viabilityLabel: String? = null,
+    val estimatedBitrateMbps: Double? = null,
     val addonName: String,
     val addonLogo: String?
 ) {
@@ -55,7 +63,10 @@ data class StreamBehaviorHints(
     val notWebReady: Boolean?,
     val bingeGroup: String?,
     val countryWhitelist: List<String>?,
-    val proxyHeaders: ProxyHeaders?
+    val proxyHeaders: ProxyHeaders?,
+    val videoHash: String? = null,
+    val videoSize: Long? = null,
+    val filename: String? = null
 )
 
 @Immutable

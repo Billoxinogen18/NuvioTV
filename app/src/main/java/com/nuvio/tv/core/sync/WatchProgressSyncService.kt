@@ -1,7 +1,6 @@
 package com.nuvio.tv.core.sync
 
 import android.util.Log
-import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.data.local.TraktAuthDataStore
 import com.nuvio.tv.data.local.WatchProgressPreferences
@@ -23,19 +22,15 @@ private const val TAG = "WatchProgressSyncService"
 
 @Singleton
 class WatchProgressSyncService @Inject constructor(
-    private val authManager: AuthManager,
     private val postgrest: Postgrest,
     private val watchProgressPreferences: WatchProgressPreferences,
     private val traktAuthDataStore: TraktAuthDataStore,
     private val profileManager: ProfileManager
 ) {
-    /**
-     * Elimina entradas de progreso de reproducción en el servidor.
-     */
     suspend fun deleteFromRemote(keys: Collection<String>): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             if (traktAuthDataStore.isAuthenticated.first()) {
-                Log.d(TAG, "Trakt conectado, omitiendo eliminación de progreso en Supabase")
+                Log.d(TAG, "Trakt connected, skipping watch progress delete")
                 return@withContext Result.success(Unit)
             }
 
@@ -55,31 +50,30 @@ class WatchProgressSyncService @Inject constructor(
                 put("p_profile_id", profileId)
             }
             postgrest.rpc("sync_delete_watch_progress", params)
-            Log.d(TAG, "Se eliminaron ${distinctKeys.size} entradas de progreso para el perfil $profileId")
+            Log.d(TAG, "Deleted ${distinctKeys.size} watch progress entries from remote for profile $profileId")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Error al eliminar el progreso de la nube", e)
+            Log.e(TAG, "Failed to delete watch progress from remote", e)
             Result.failure(e)
         }
     }
 
     /**
-     * Sube todo el progreso de reproducción local a Supabase.
-     * Se omite si Trakt está conectado, ya que Trakt gestiona el progreso cuando está activo.
+     * Push all local watch progress to Supabase via RPC.
+     * Skips if Trakt is connected (Trakt handles progress when active).
      */
     suspend fun pushToRemote(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             if (traktAuthDataStore.isAuthenticated.first()) {
-                Log.d(TAG, "Trakt conectado, omitiendo subida de progreso a Supabase")
+                Log.d(TAG, "Trakt connected, skipping watch progress push")
                 return@withContext Result.success(Unit)
             }
 
             val rawEntries = watchProgressPreferences.getAllRawEntries()
             val entries = canonicalizeForRemote(rawEntries)
-            Log.d(TAG, "pushToRemote: ${rawEntries.size} entradas locales, ${entries.size} entradas canónicas para subir")
-            
+            Log.d(TAG, "pushToRemote: ${rawEntries.size} local entries, ${entries.size} canonical entries to push")
             entries.forEach { (key, progress) ->
-                Log.d(TAG, "  subiendo: clave=$key contentId=${progress.contentId} pos=${progress.position} dur=${progress.duration}")
+                Log.d(TAG, "  push entry: key=$key contentId=${progress.contentId} type=${progress.contentType} pos=${progress.position} dur=${progress.duration} lastWatched=${progress.lastWatched}")
             }
 
             val profileId = profileManager.activeProfileId.value
@@ -101,65 +95,26 @@ class WatchProgressSyncService @Inject constructor(
                 })
                 put("p_profile_id", profileId)
             }
-            withJwtRefreshRetry {
-                postgrest.rpc("sync_push_watch_progress", params)
-            }
+            postgrest.rpc("sync_push_watch_progress", params)
 
-            Log.d(TAG, "Se subieron ${entries.size} entradas de progreso para el perfil $profileId")
+            Log.d(TAG, "Pushed ${entries.size} watch progress entries to remote for profile $profileId")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Error al subir el progreso a la nube", e)
-            Result.failure(e)
-        }
-    }
-
-    
-    suspend fun pushSingleToRemote(key: String, progress: WatchProgress): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            if (traktAuthDataStore.isAuthenticated.first()) {
-                Log.d(TAG, "Trakt connected, skipping single watch progress push")
-                return@withContext Result.success(Unit)
-            }
-
-           
-            val profileId = profileManager.activeProfileId.value
-            val params = buildJsonObject {
-                put("p_entries", buildJsonArray {
-                    addJsonObject {
-                        put("content_id", progress.contentId)
-                        put("content_type", progress.contentType)
-                        put("video_id", progress.videoId)
-                        progress.season?.let { put("season", it) }
-                        progress.episode?.let { put("episode", it) }
-                        put("position", progress.position)
-                        put("duration", progress.duration)
-                        put("last_watched", progress.lastWatched)
-                        put("progress_key", key)
-                    }
-                })
-                put("p_profile_id", profileId)
-            }
-            withJwtRefreshRetry {
-                postgrest.rpc("sync_push_watch_progress", params)
-            }
-
-            Log.d(TAG, "Pushed single watch progress entry to remote for profile $profileId (key=$key)")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to push single watch progress to remote", e)
+            Log.e(TAG, "Failed to push watch progress to remote", e)
             Result.failure(e)
         }
     }
 
     /**
-     * Descarga el progreso de reproducción desde Supabase mediante RPC.
-     * Utiliza get_sync_owner() en el lado del servidor para obtener los datos correctos del usuario,
-     * evitando que el RLS bloquee la lectura de datos del propietario desde dispositivos vinculados.
+     * Pull watch progress from Supabase via SECURITY DEFINER RPC.
+     * Uses get_sync_owner() server-side to fetch the correct user's data,
+     * bypassing RLS (which would block linked devices from reading owner data).
+     * Skips if Trakt is connected. Caller is responsible for merging into local.
      */
     suspend fun pullFromRemote(): Result<List<Pair<String, WatchProgress>>> = withContext(Dispatchers.IO) {
         try {
             if (traktAuthDataStore.isAuthenticated.first()) {
-                Log.d(TAG, "Trakt conectado, omitiendo descarga de progreso desde Supabase")
+                Log.d(TAG, "Trakt connected, skipping watch progress pull")
                 return@withContext Result.success(emptyList())
             }
 
@@ -167,12 +122,13 @@ class WatchProgressSyncService @Inject constructor(
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
             }
-            val response = withJwtRefreshRetry {
-                postgrest.rpc("sync_pull_watch_progress", params)
-            }
+            val response = postgrest.rpc("sync_pull_watch_progress", params)
             val remote = response.decodeList<SupabaseWatchProgress>()
 
-            Log.d(TAG, "pullFromRemote: se obtuvieron ${remote.size} entradas desde Supabase para el perfil $profileId")
+            Log.d(TAG, "pullFromRemote: fetched ${remote.size} entries from Supabase via RPC for profile $profileId")
+            remote.forEach { entry ->
+                Log.d(TAG, "  pull entry: key=${entry.progressKey} contentId=${entry.contentId} type=${entry.contentType} pos=${entry.position} dur=${entry.duration} lastWatched=${entry.lastWatched}")
+            }
 
             val pulled = remote.map { entry ->
                 entry.progressKey to WatchProgress(
@@ -194,10 +150,10 @@ class WatchProgressSyncService @Inject constructor(
             }
 
             val normalized = normalizePulledEntries(pulled)
-            Log.d(TAG, "pullFromRemote: normalización completada (${pulled.size} -> ${normalized.size} entradas)")
+            Log.d(TAG, "pullFromRemote: normalized ${pulled.size} -> ${normalized.size} entries")
             Result.success(normalized)
         } catch (e: Exception) {
-            Log.e(TAG, "Error al descargar el progreso desde la nube", e)
+            Log.e(TAG, "Failed to pull watch progress from remote", e)
             Result.failure(e)
         }
     }
@@ -219,8 +175,8 @@ class WatchProgressSyncService @Inject constructor(
             val episode = progress.episode
             val episodeKey = episodeKey(
                 contentId = progress.contentId,
-                season = season!!,
-                episode = episode!!
+                season = season,
+                episode = episode
             )
             val episodeProgress = rawEntries[episodeKey] ?: return@forEach
 

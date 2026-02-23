@@ -57,12 +57,14 @@ sealed class Screen(val route: String) {
             return "stream/$encodedVideoId/$encodedContentTypePath/$encodedTitle?poster=$encodedPoster&backdrop=$encodedBackdrop&logo=$encodedLogo&season=${season ?: ""}&episode=${episode ?: ""}&episodeName=$encodedEpisodeName&genres=$encodedGenres&year=$encodedYear&contentId=$encodedContentId&contentName=$encodedContentName&runtime=${runtime ?: ""}&manualSelection=$manualSelection&returnToDetailOnBack=$returnToDetailOnBack"
         }
     }
-    data object Player : Screen("player/{streamUrl}/{title}?streamName={streamName}&year={year}&headers={headers}&contentId={contentId}&contentType={contentType}&contentName={contentName}&poster={poster}&backdrop={backdrop}&logo={logo}&videoId={videoId}&season={season}&episode={episode}&episodeTitle={episodeTitle}&bingeGroup={bingeGroup}&rememberedAudioLanguage={rememberedAudioLanguage}&rememberedAudioName={rememberedAudioName}&autoPlayNav={autoPlayNav}&returnToDetailOnBack={returnToDetailOnBack}") {
+    data object Player : Screen("player/{streamUrl}/{title}?streamName={streamName}&year={year}&headers={headers}&contentId={contentId}&contentType={contentType}&contentName={contentName}&poster={poster}&backdrop={backdrop}&logo={logo}&videoId={videoId}&season={season}&episode={episode}&episodeTitle={episodeTitle}&bingeGroup={bingeGroup}&rememberedAudioLanguage={rememberedAudioLanguage}&rememberedAudioName={rememberedAudioName}&infoHash={infoHash}&fileIdx={fileIdx}&sources={sources}&autoPlayNav={autoPlayNav}&returnToDetailOnBack={returnToDetailOnBack}") {
         private fun encode(value: String): String =
             URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
+        private const val TORRENT_PLACEHOLDER_STREAM_URL = "__nuvio_torrent__"
+
         fun createRoute(
-            streamUrl: String,
+            streamUrl: String?,
             title: String,
             streamName: String? = null,
             year: String? = null,
@@ -80,10 +82,14 @@ sealed class Screen(val route: String) {
             bingeGroup: String? = null,
             rememberedAudioLanguage: String? = null,
             rememberedAudioName: String? = null,
+            infoHash: String? = null,
+            fileIdx: Int? = null,
+            sources: List<String>? = null,
             autoPlayNav: Boolean = false,
             returnToDetailOnBack: Boolean = false
         ): String {
-            val encodedUrl = encode(streamUrl)
+            val safeUrl = streamUrl?.takeIf { it.isNotBlank() } ?: TORRENT_PLACEHOLDER_STREAM_URL
+            val encodedUrl = encode(safeUrl)
             val encodedTitle = encode(title)
             val encodedStreamName = streamName?.let { encode(it) } ?: ""
             val encodedYear = year?.let { encode(it) } ?: ""
@@ -101,7 +107,13 @@ sealed class Screen(val route: String) {
             val encodedBingeGroup = bingeGroup?.let { encode(it) } ?: ""
             val encodedRememberedAudioLanguage = rememberedAudioLanguage?.let { encode(it) } ?: ""
             val encodedRememberedAudioName = rememberedAudioName?.let { encode(it) } ?: ""
-            return "player/$encodedUrl/$encodedTitle?streamName=$encodedStreamName&year=$encodedYear&headers=$encodedHeaders&contentId=$encodedContentId&contentType=$encodedContentType&contentName=$encodedContentName&poster=$encodedPoster&backdrop=$encodedBackdrop&logo=$encodedLogo&videoId=$encodedVideoId&season=${season ?: ""}&episode=${episode ?: ""}&episodeTitle=$encodedEpisodeTitle&bingeGroup=$encodedBingeGroup&rememberedAudioLanguage=$encodedRememberedAudioLanguage&rememberedAudioName=$encodedRememberedAudioName&autoPlayNav=$autoPlayNav&returnToDetailOnBack=$returnToDetailOnBack"
+            val encodedInfoHash = infoHash?.let { encode(it) } ?: ""
+            val encodedSources = sources
+                ?.takeIf { it.isNotEmpty() }
+                ?.joinToString("\n")
+                ?.let { encode(it) }
+                ?: ""
+            return "player/$encodedUrl/$encodedTitle?streamName=$encodedStreamName&year=$encodedYear&headers=$encodedHeaders&contentId=$encodedContentId&contentType=$encodedContentType&contentName=$encodedContentName&poster=$encodedPoster&backdrop=$encodedBackdrop&logo=$encodedLogo&videoId=$encodedVideoId&season=${season ?: ""}&episode=${episode ?: ""}&episodeTitle=$encodedEpisodeTitle&bingeGroup=$encodedBingeGroup&rememberedAudioLanguage=$encodedRememberedAudioLanguage&rememberedAudioName=$encodedRememberedAudioName&infoHash=$encodedInfoHash&fileIdx=${fileIdx ?: ""}&sources=$encodedSources&autoPlayNav=$autoPlayNav&returnToDetailOnBack=$returnToDetailOnBack"
         }
     }
     data object Search : Screen("search")

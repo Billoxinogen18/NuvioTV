@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.player
 import androidx.media3.common.util.UnstableApi
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.player.StreamAutoPlaySelector
+import com.nuvio.tv.core.player.StreamViabilityScorer
 import com.nuvio.tv.data.local.FrameRateMatchingMode
 import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.domain.model.Stream
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal fun PlayerRuntimeController.showEpisodesPanel() {
     _uiState.update {
@@ -88,6 +90,7 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
     val targetChanged = requestKey != sourceStreamsCacheRequestKey
     sourceStreamsJob?.cancel()
     sourceStreamsJob = scope.launch {
+        val networkSnapshot = networkProfileProvider.snapshot()
         sourceStreamsCacheRequestKey = requestKey
         _uiState.update {
             it.copy(
@@ -110,7 +113,15 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
             .collect { result ->
                 when (result) {
                     is NetworkResult.Success -> {
-                        val addonStreams = result.data
+                        val addonStreams = result.data.map { addon ->
+                            addon.copy(
+                                streams = StreamViabilityScorer.rankStreams(
+                                    streams = addon.streams,
+                                    downstreamMbps = networkSnapshot.downstreamMbps,
+                                    runtimeMinutes = null
+                                )
+                            )
+                        }
                         val allStreams = addonStreams.flatMap { it.streams }
                         val availableAddons = addonStreams.map { it.addonName }
                         _uiState.update {
@@ -173,9 +184,10 @@ internal fun PlayerRuntimeController.filterSourceStreamsByAddon(addonName: Strin
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun PlayerRuntimeController.switchToSourceStream(stream: Stream) {
-    val url = stream.getStreamUrl()
-    if (url.isNullOrBlank()) {
-        _uiState.update { it.copy(sourceStreamsError = "Invalid stream URL") }
+    val url = stream.getStreamUrl()?.takeIf { it.isNotBlank() }
+    val infoHash = stream.infoHash?.takeIf { it.isNotBlank() }
+    if (url == null && infoHash == null) {
+        _uiState.update { it.copy(sourceStreamsError = "Invalid stream source") }
         return
     }
     nextEpisodeAutoPlayJob?.cancel()
@@ -185,7 +197,10 @@ internal fun PlayerRuntimeController.switchToSourceStream(stream: Stream) {
 
     val newHeaders = stream.behaviorHints?.proxyHeaders?.request.orEmpty()
         .filterKeys { !it.equals("Range", ignoreCase = true) }
-    currentStreamUrl = url
+    currentStreamUrl = url.orEmpty()
+    currentInfoHash = infoHash
+    currentTorrentFileIdx = stream.fileIdx
+    currentTorrentSources = stream.sources
     currentHeaders = newHeaders
     currentStreamBingeGroup = stream.behaviorHints?.bingeGroup
     pendingAddonSubtitleLanguage = null
@@ -193,6 +208,11 @@ internal fun PlayerRuntimeController.switchToSourceStream(stream: Stream) {
     pendingAudioSelectionAfterSubtitleRefresh = null
     hasRetriedCurrentStreamAfter416 = false
     lastSavedPosition = 0L
+    if (infoHash.isNullOrBlank()) {
+        torrentPlaybackEngine.unregisterPlayback(currentTorrentBridgeKey)
+        currentTorrentBridgeKey = null
+    }
+    failedStreamFingerprints.clear()
     resetLoadingOverlayForNewStream()
 
     _uiState.update {
@@ -214,20 +234,25 @@ internal fun PlayerRuntimeController.switchToSourceStream(stream: Stream) {
 
     _exoPlayer?.let { player ->
         try {
-            player.setMediaSource(mediaSourceFactory.createMediaSource(url, newHeaders))
-            player.prepare()
-            player.playWhenReady = true
-            startFrameRateProbe(
-                url,
-                newHeaders,
-                _uiState.value.frameRateMatchingMode != FrameRateMatchingMode.OFF
-            )
+            if (!url.isNullOrBlank()) {
+                player.setMediaSource(mediaSourceFactory.createMediaSource(url, newHeaders))
+                player.prepare()
+                player.playWhenReady = true
+                startFrameRateProbe(
+                    url,
+                    newHeaders,
+                    _uiState.value.frameRateMatchingMode != FrameRateMatchingMode.OFF
+                )
+            } else {
+                releasePlayer()
+                initializePlayer("", newHeaders)
+            }
         } catch (e: Exception) {
             _uiState.update { it.copy(error = e.message ?: "Failed to play selected stream") }
             return
         }
     } ?: run {
-        initializePlayer(url, newHeaders)
+        initializePlayer(url.orEmpty(), newHeaders)
     }
 
     loadSavedProgressFor(currentSeason, currentEpisode)
@@ -363,6 +388,7 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(video: Video, forceRe
     val targetChanged = requestKey != episodeStreamsCacheRequestKey
     episodeStreamsJob?.cancel()
     episodeStreamsJob = scope.launch {
+        val networkSnapshot = networkProfileProvider.snapshot()
         episodeStreamsCacheRequestKey = requestKey
         val previousAddonFilter = _uiState.value.episodeSelectedAddonFilter
         _uiState.update {
@@ -391,7 +417,15 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(video: Video, forceRe
             .collect { result ->
                 when (result) {
                     is NetworkResult.Success -> {
-                        val addonStreams = result.data
+                        val addonStreams = result.data.map { addon ->
+                            addon.copy(
+                                streams = StreamViabilityScorer.rankStreams(
+                                    streams = addon.streams,
+                                    downstreamMbps = networkSnapshot.downstreamMbps,
+                                    runtimeMinutes = null
+                                )
+                            )
+                        }
                         val allStreams = addonStreams.flatMap { it.streams }
                         val availableAddons = addonStreams.map { it.addonName }
                         val selectedAddon = previousAddonFilter?.takeIf { it in availableAddons }
@@ -452,9 +486,10 @@ internal fun PlayerRuntimeController.reloadEpisodeStreams() {
 }
 
 internal fun PlayerRuntimeController.switchToEpisodeStream(stream: Stream, forcedTargetVideo: Video? = null) {
-    val url = stream.getStreamUrl()
-    if (url.isNullOrBlank()) {
-        _uiState.update { it.copy(episodeStreamsError = "Invalid stream URL") }
+    val url = stream.getStreamUrl()?.takeIf { it.isNotBlank() }
+    val infoHash = stream.infoHash?.takeIf { it.isNotBlank() }
+    if (url == null && infoHash == null) {
+        _uiState.update { it.copy(episodeStreamsError = "Invalid stream source") }
         return
     }
     nextEpisodeAutoPlayJob?.cancel()
@@ -467,7 +502,10 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(stream: Stream, force
     val targetVideo = forcedTargetVideo
         ?: _uiState.value.episodes.firstOrNull { it.id == _uiState.value.episodeStreamsForVideoId }
 
-    currentStreamUrl = url
+    currentStreamUrl = url.orEmpty()
+    currentInfoHash = infoHash
+    currentTorrentFileIdx = stream.fileIdx
+    currentTorrentSources = stream.sources
     currentHeaders = newHeaders
     currentStreamBingeGroup = stream.behaviorHints?.bingeGroup
     pendingAddonSubtitleLanguage = null
@@ -481,6 +519,11 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(stream: Stream, force
     refreshScrobbleItem()
 
     lastSavedPosition = 0L
+    if (infoHash.isNullOrBlank()) {
+        torrentPlaybackEngine.unregisterPlayback(currentTorrentBridgeKey)
+        currentTorrentBridgeKey = null
+    }
+    failedStreamFingerprints.clear()
     resetLoadingOverlayForNewStream()
 
     _uiState.update {
@@ -530,20 +573,25 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(stream: Stream, force
 
     _exoPlayer?.let { player ->
         try {
-            player.setMediaSource(mediaSourceFactory.createMediaSource(url, newHeaders))
-            player.prepare()
-            player.playWhenReady = true
-            startFrameRateProbe(
-                url,
-                newHeaders,
-                _uiState.value.frameRateMatchingMode != FrameRateMatchingMode.OFF
-            )
+            if (!url.isNullOrBlank()) {
+                player.setMediaSource(mediaSourceFactory.createMediaSource(url, newHeaders))
+                player.prepare()
+                player.playWhenReady = true
+                startFrameRateProbe(
+                    url,
+                    newHeaders,
+                    _uiState.value.frameRateMatchingMode != FrameRateMatchingMode.OFF
+                )
+            } else {
+                releasePlayer()
+                initializePlayer("", newHeaders)
+            }
         } catch (e: Exception) {
             _uiState.update { it.copy(error = e.message ?: "Failed to play selected stream") }
             return
         }
     } ?: run {
-        initializePlayer(url, newHeaders)
+        initializePlayer(url.orEmpty(), newHeaders)
     }
 
     loadSavedProgressFor(currentSeason, currentEpisode)
@@ -610,6 +658,7 @@ internal fun PlayerRuntimeController.playNextEpisode() {
 
             val installedAddons = addonRepository.getInstalledAddons().first()
             val installedAddonOrder = installedAddons.map { it.displayName }
+            val networkSnapshot = networkProfileProvider.snapshot()
             var selectedStream: Stream? = null
             val terminalResult = streamRepository.getStreamsFromAllAddons(
                 type = type,
@@ -633,7 +682,9 @@ internal fun PlayerRuntimeController.playNextEpisode() {
                                 currentStreamBingeGroup
                             } else {
                                 null
-                            }
+                            },
+                            downstreamMbps = networkSnapshot.downstreamMbps,
+                            runtimeMinutes = nextVideo.runtime
                         )
                         selectedStream != null
                     }
@@ -697,4 +748,117 @@ internal fun PlayerRuntimeController.playNextEpisode() {
             showEpisodeStreamPicker(video = nextVideo, forceRefresh = false)
         }
     }
+}
+
+internal fun PlayerRuntimeController.attemptAutoFailoverAfterError(errorMessage: String): Boolean {
+    if (autoFailoverJob?.isActive == true) return true
+    val type = contentType ?: return false
+
+    val seriesMode = type in listOf("series", "tv")
+    val targetVideoId = if (seriesMode) {
+        currentVideoId ?: return false
+    } else {
+        currentVideoId ?: contentId ?: return false
+    }
+
+    autoFailoverJob = scope.launch {
+        try {
+            failedStreamFingerprints += currentStreamFingerprint()
+            _uiState.update {
+                it.copy(
+                    error = null,
+                    showLoadingOverlay = it.loadingOverlayEnabled,
+                    loadingProgress = 0f
+                )
+            }
+
+            val installedAddons = addonRepository.getInstalledAddons().first()
+            val installedAddonOrder = installedAddons.map { it.displayName }
+            val networkSnapshot = networkProfileProvider.snapshot()
+
+            val terminalResult = withTimeoutOrNull(15_000L) {
+                streamRepository.getStreamsFromAllAddons(
+                    type = type,
+                    videoId = targetVideoId,
+                    season = if (seriesMode) currentSeason else null,
+                    episode = if (seriesMode) currentEpisode else null
+                ).firstOrNull { it !is NetworkResult.Loading }
+            }
+
+            val streamCandidate = (terminalResult as? NetworkResult.Success)
+                ?.data
+                ?.let { StreamAutoPlaySelector.orderAddonStreams(it, installedAddonOrder) }
+                ?.flatMap { it.streams }
+                ?.let {
+                    StreamViabilityScorer.rankStreams(
+                        streams = it,
+                        downstreamMbps = networkSnapshot.downstreamMbps,
+                        runtimeMinutes = null
+                    )
+                }
+                ?.firstOrNull { stream ->
+                    val fingerprint = streamFingerprint(stream)
+                    (stream.getStreamUrl()?.isNotBlank() == true || stream.infoHash?.isNotBlank() == true) &&
+                        fingerprint !in failedStreamFingerprints
+                }
+
+            if (streamCandidate != null) {
+                failedStreamFingerprints += streamFingerprint(streamCandidate)
+                if (seriesMode) {
+                    switchToEpisodeStream(streamCandidate, forcedTargetVideo = currentPlaybackVideo())
+                } else {
+                    switchToSourceStream(streamCandidate)
+                }
+                return@launch
+            }
+
+            _uiState.update {
+                it.copy(
+                    error = errorMessage,
+                    showLoadingOverlay = false,
+                    showPauseOverlay = false,
+                    loadingProgress = 0f
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            _uiState.update {
+                it.copy(
+                    error = e.message ?: errorMessage,
+                    showLoadingOverlay = false,
+                    showPauseOverlay = false,
+                    loadingProgress = 0f
+                )
+            }
+        }
+    }
+    return true
+}
+
+private fun PlayerRuntimeController.currentStreamFingerprint(): String {
+    val source = currentInfoHash ?: currentStreamUrl
+    return "${source.ifBlank { "unknown" }}:${currentTorrentFileIdx ?: -1}"
+}
+
+private fun PlayerRuntimeController.streamFingerprint(stream: Stream): String {
+    val source = stream.infoHash ?: stream.getStreamUrl() ?: stream.name ?: stream.addonName
+    return "${source.ifBlank { "unknown" }}:${stream.fileIdx ?: -1}"
+}
+
+private fun PlayerRuntimeController.currentPlaybackVideo(): Video? {
+    val currentId = currentVideoId
+    val state = _uiState.value
+    return sequenceOf(
+        state.episodesAll.firstOrNull { !currentId.isNullOrBlank() && it.id == currentId },
+        state.episodes.firstOrNull { !currentId.isNullOrBlank() && it.id == currentId },
+        state.episodesAll.firstOrNull {
+            currentSeason != null && currentEpisode != null &&
+                it.season == currentSeason && it.episode == currentEpisode
+        },
+        state.episodes.firstOrNull {
+            currentSeason != null && currentEpisode != null &&
+                it.season == currentSeason && it.episode == currentEpisode
+        }
+    ).firstOrNull { it != null }
 }

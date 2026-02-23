@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -70,7 +69,6 @@ class MetaDetailsViewModel @Inject constructor(
     private var trailerFetchJob: Job? = null
     private var moreLikeThisJob: Job? = null
     private var episodeRatingsJob: Job? = null
-    private var nextToWatchJob: Job? = null
 
     private var trailerDelayMs = 7000L
     private var trailerAutoplayEnabled = false
@@ -90,47 +88,8 @@ class MetaDetailsViewModel @Inject constructor(
 
     private fun observeMetaViewSettings() {
         viewModelScope.launch {
-            layoutPreferenceDataStore.detailPageTrailerButtonEnabled
-                .distinctUntilChanged()
-                .collectLatest { enabled ->
-                    _uiState.update { state ->
-                        if (state.trailerButtonEnabled == enabled) {
-                            state
-                        } else {
-                            state.copy(trailerButtonEnabled = enabled)
-                        }
-                    }
-                }
-        }
-    }
-
-    private fun setTrailerPlaybackState(
-        isPlaying: Boolean,
-        showControls: Boolean,
-        hideLogo: Boolean
-    ) {
-        _uiState.update { state ->
-            if (state.isTrailerPlaying == isPlaying &&
-                state.showTrailerControls == showControls &&
-                state.hideLogoDuringTrailer == hideLogo
-            ) {
-                state
-            } else {
-                state.copy(
-                    isTrailerPlaying = isPlaying,
-                    showTrailerControls = showControls,
-                    hideLogoDuringTrailer = hideLogo
-                )
-            }
-        }
-    }
-
-    private fun updateNextToWatch(nextToWatch: NextToWatch) {
-        _uiState.update { state ->
-            if (state.nextToWatch == nextToWatch) {
-                state
-            } else {
-                state.copy(nextToWatch = nextToWatch)
+            layoutPreferenceDataStore.detailPageTrailerButtonEnabled.collectLatest { enabled ->
+                _uiState.update { it.copy(trailerButtonEnabled = enabled) }
             }
         }
     }
@@ -161,9 +120,6 @@ class MetaDetailsViewModel @Inject constructor(
             MetaDetailsEvent.OnTrailerEnded -> handleTrailerEnded()
             MetaDetailsEvent.OnToggleMovieWatched -> toggleMovieWatched()
             is MetaDetailsEvent.OnToggleEpisodeWatched -> toggleEpisodeWatched(event.video)
-            is MetaDetailsEvent.OnMarkSeasonWatched -> markSeasonWatched(event.season)
-            is MetaDetailsEvent.OnMarkSeasonUnwatched -> markSeasonUnwatched(event.season)
-            is MetaDetailsEvent.OnMarkPreviousEpisodesWatched -> markPreviousEpisodesWatched(event.video)
             MetaDetailsEvent.OnLibraryLongPress -> openListPicker()
             is MetaDetailsEvent.OnPickerMembershipToggled -> togglePickerMembership(event.listKey)
             MetaDetailsEvent.OnPickerSave -> savePickerMembership()
@@ -175,22 +131,13 @@ class MetaDetailsViewModel @Inject constructor(
     private fun observeLibraryState() {
         viewModelScope.launch {
             libraryRepository.sourceMode
-                .distinctUntilChanged()
                 .collectLatest { sourceMode ->
-                    _uiState.update { state ->
-                        if (state.librarySourceMode == sourceMode) {
-                            state
-                        } else {
-                            state.copy(librarySourceMode = sourceMode)
-                        }
-                    }
+                    _uiState.update { it.copy(librarySourceMode = sourceMode) }
                 }
         }
 
         viewModelScope.launch {
-            libraryRepository.listTabs
-                .distinctUntilChanged()
-                .collectLatest { tabs ->
+            libraryRepository.listTabs.collectLatest { tabs ->
                 _uiState.update { state ->
                     val selectedMembership = state.pickerMembership
                     val filteredMembership = if (selectedMembership.isEmpty()) {
@@ -198,37 +145,25 @@ class MetaDetailsViewModel @Inject constructor(
                     } else {
                         tabs.associate { tab -> tab.key to (selectedMembership[tab.key] == true) }
                     }
-                    if (state.libraryListTabs == tabs &&
-                        state.pickerMembership == filteredMembership
-                    ) {
-                        state
-                    } else {
-                        state.copy(
-                            libraryListTabs = tabs,
-                            pickerMembership = filteredMembership
-                        )
-                    }
+                    state.copy(
+                        libraryListTabs = tabs,
+                        pickerMembership = filteredMembership
+                    )
                 }
             }
         }
 
         viewModelScope.launch {
             libraryRepository.isInLibrary(itemId = itemId, itemType = itemType)
-                .distinctUntilChanged()
                 .collectLatest { inLibrary ->
-                    _uiState.update { state ->
-                        if (state.isInLibrary == inLibrary) state else state.copy(isInLibrary = inLibrary)
-                    }
+                    _uiState.update { it.copy(isInLibrary = inLibrary) }
                 }
         }
 
         viewModelScope.launch {
             libraryRepository.isInWatchlist(itemId = itemId, itemType = itemType)
-                .distinctUntilChanged()
                 .collectLatest { inWatchlist ->
-                    _uiState.update { state ->
-                        if (state.isInWatchlist == inWatchlist) state else state.copy(isInWatchlist = inWatchlist)
-                    }
+                    _uiState.update { it.copy(isInWatchlist = inWatchlist) }
                 }
         }
     }
@@ -236,16 +171,8 @@ class MetaDetailsViewModel @Inject constructor(
     private fun observeWatchProgress() {
         if (itemType.lowercase() == "movie") return
         viewModelScope.launch {
-            watchProgressRepository.getAllEpisodeProgress(itemId)
-                .distinctUntilChanged()
-                .collectLatest { progressMap ->
-                _uiState.update { state ->
-                    if (state.episodeProgressMap == progressMap) {
-                        state
-                    } else {
-                        state.copy(episodeProgressMap = progressMap)
-                    }
-                }
+            watchProgressRepository.getAllEpisodeProgress(itemId).collectLatest { progressMap ->
+                _uiState.update { it.copy(episodeProgressMap = progressMap) }
                 // Recalculate next to watch when progress changes
                 calculateNextToWatch()
             }
@@ -255,16 +182,8 @@ class MetaDetailsViewModel @Inject constructor(
     private fun observeWatchedEpisodes() {
         if (itemType.lowercase() == "movie") return
         viewModelScope.launch {
-            watchedItemsPreferences.getWatchedEpisodesForContent(itemId)
-                .distinctUntilChanged()
-                .collectLatest { watchedSet ->
-                _uiState.update { state ->
-                    if (state.watchedEpisodes == watchedSet) {
-                        state
-                    } else {
-                        state.copy(watchedEpisodes = watchedSet)
-                    }
-                }
+            watchedItemsPreferences.getWatchedEpisodesForContent(itemId).collectLatest { watchedSet ->
+                _uiState.update { it.copy(watchedEpisodes = watchedSet) }
                 calculateNextToWatch()
             }
         }
@@ -273,24 +192,16 @@ class MetaDetailsViewModel @Inject constructor(
     private fun observeMovieWatched() {
         if (itemType.lowercase() != "movie") return
         viewModelScope.launch {
-            watchProgressRepository.isWatched(itemId)
-                .distinctUntilChanged()
-                .collectLatest { watched ->
-                _uiState.update { state ->
-                    if (state.isMovieWatched == watched) state else state.copy(isMovieWatched = watched)
-                }
+            watchProgressRepository.isWatched(itemId).collectLatest { watched ->
+                _uiState.update { it.copy(isMovieWatched = watched) }
             }
         }
     }
 
     private fun observeBlurUnwatchedEpisodes() {
         viewModelScope.launch {
-            layoutPreferenceDataStore.blurUnwatchedEpisodes
-                .distinctUntilChanged()
-                .collectLatest { enabled ->
-                _uiState.update { state ->
-                    if (state.blurUnwatchedEpisodes == enabled) state else state.copy(blurUnwatchedEpisodes = enabled)
-                }
+            layoutPreferenceDataStore.blurUnwatchedEpisodes.collectLatest { enabled ->
+                _uiState.update { it.copy(blurUnwatchedEpisodes = enabled) }
             }
         }
     }
@@ -533,7 +444,7 @@ class MetaDetailsViewModel @Inject constructor(
                             state.copy(
                                 episodeImdbRatings = emptyMap(),
                                 isEpisodeRatingsLoading = false,
-                                episodeRatingsError = "Las calificaciones no están disponibles para esta serie."
+                                episodeRatingsError = "Ratings are unavailable for this show."
                             )
                         }
                     }
@@ -567,7 +478,7 @@ class MetaDetailsViewModel @Inject constructor(
                         state.copy(
                             episodeImdbRatings = emptyMap(),
                             isEpisodeRatingsLoading = false,
-                            episodeRatingsError = "No se pudieron cargar las calificaciones de los episodios."
+                            episodeRatingsError = "Unable to load episode ratings."
                         )
                     }
                 }
@@ -730,11 +641,10 @@ class MetaDetailsViewModel @Inject constructor(
         val meta = _uiState.value.meta ?: return
         val progressMap = _uiState.value.episodeProgressMap
         val isSeries = meta.apiType in listOf("series", "tv")
-        nextToWatchJob?.cancel()
 
-        nextToWatchJob = viewModelScope.launch {
-            if (!isSeries) {
-                // For movies, check if there's an in-progress watch
+        if (!isSeries) {
+            // For movies, check if there's an in-progress watch
+            viewModelScope.launch {
                 val progress = watchProgressRepository.getProgress(itemId).first()
                 val nextToWatch = if (progress != null && shouldResumeProgress(progress)) {
                     NextToWatch(
@@ -743,7 +653,7 @@ class MetaDetailsViewModel @Inject constructor(
                         nextVideoId = meta.id,
                         nextSeason = null,
                         nextEpisode = null,
-                        displayText = "Reanudar"
+                        displayText = "Resume"
                     )
                 } else {
                     NextToWatch(
@@ -752,26 +662,28 @@ class MetaDetailsViewModel @Inject constructor(
                         nextVideoId = meta.id,
                         nextSeason = null,
                         nextEpisode = null,
-                        displayText = "Reproducir"
+                        displayText = "Play"
                     )
                 }
-                updateNextToWatch(nextToWatch)
-                return@launch
+                _uiState.update { it.copy(nextToWatch = nextToWatch) }
             }
+            return
+        }
 
+        viewModelScope.launch {
             val allEpisodes = meta.videos
                 .filter { it.season != null && it.episode != null }
                 .sortedWith(compareBy({ it.season }, { it.episode }))
 
             if (allEpisodes.isEmpty()) {
-                updateNextToWatch(
-                    NextToWatch(
+                _uiState.update {
+                    it.copy(nextToWatch = NextToWatch(
                         watchProgress = null,
                         isResume = false,
                         nextVideoId = meta.id,
                         nextSeason = null,
                         nextEpisode = null,
-                        displayText = "Reproducir"
+                        displayText = "Play"
                     ))
                 }
                 return@launch
@@ -779,7 +691,7 @@ class MetaDetailsViewModel @Inject constructor(
 
             val nonSpecialEpisodes = allEpisodes.filter { (it.season ?: 0) > 0 }
             val episodePool = if (nonSpecialEpisodes.isNotEmpty()) nonSpecialEpisodes else allEpisodes
-            val latestSeriesProgress = progressMap.values.maxByOrNull { it.lastWatched }
+            val latestSeriesProgress = watchProgressRepository.getProgress(itemId).first()
 
             val nextToWatch = buildNextToWatchFromLatestProgress(
                 latestProgress = latestSeriesProgress,
@@ -788,7 +700,7 @@ class MetaDetailsViewModel @Inject constructor(
                 metaId = meta.id
             )
 
-            updateNextToWatch(nextToWatch)
+            _uiState.update { it.copy(nextToWatch = nextToWatch) }
         }
     }
 
@@ -805,7 +717,7 @@ class MetaDetailsViewModel @Inject constructor(
                 nextVideoId = metaId,
                 nextSeason = null,
                 nextEpisode = null,
-                displayText = "Reproducir"
+                displayText = "Play"
             )
         }
 
@@ -822,7 +734,7 @@ class MetaDetailsViewModel @Inject constructor(
                     nextVideoId = matchedEpisode?.id ?: latestProgress.videoId,
                     nextSeason = season,
                     nextEpisode = episode,
-                    displayText = "Reanudar S${season}E${episode}"
+                    displayText = "Resume S${season}E${episode}"
                 )
             }
 
@@ -835,7 +747,7 @@ class MetaDetailsViewModel @Inject constructor(
                         nextVideoId = next.id,
                         nextSeason = next.season,
                         nextEpisode = next.episode,
-                        displayText = "Siguiente S${next.season}E${next.episode}"
+                        displayText = "Next S${next.season}E${next.episode}"
                     )
                 }
             }
@@ -876,12 +788,12 @@ class MetaDetailsViewModel @Inject constructor(
                     nextVideoId = resumeEpisode.id,
                     nextSeason = resumeEpisode.season,
                     nextEpisode = resumeEpisode.episode,
-                    displayText = "Reanudar S${resumeEpisode.season}E${resumeEpisode.episode}"
+                    displayText = "Resume S${resumeEpisode.season}E${resumeEpisode.episode}"
                 )
             }
             nextUnwatchedEpisode != null -> {
                 val hasWatchedSomething = fallbackProgressMap.isNotEmpty()
-                val displayPrefix = if (hasWatchedSomething) "Siguiente" else "Reproducir"
+                val displayPrefix = if (hasWatchedSomething) "Next" else "Play"
                 NextToWatch(
                     watchProgress = null,
                     isResume = false,
@@ -900,9 +812,9 @@ class MetaDetailsViewModel @Inject constructor(
                     nextSeason = firstEpisode?.season,
                     nextEpisode = firstEpisode?.episode,
                     displayText = if (firstEpisode != null) {
-                        "Reproducir S${firstEpisode.season}E${firstEpisode.episode}"
+                        "Play S${firstEpisode.season}E${firstEpisode.episode}"
                     } else {
-                        "Reproducir"
+                        "Play"
                     }
                 )
             }
@@ -922,14 +834,14 @@ class MetaDetailsViewModel @Inject constructor(
             runCatching {
                 libraryRepository.toggleDefault(input)
                 val message = if (_uiState.value.librarySourceMode == LibrarySourceMode.TRAKT) {
-                    if (wasInWatchlist) "Eliminado de la lista de seguimiento" else "Añadido a la lista de seguimiento"
+                    if (wasInWatchlist) "Removed from watchlist" else "Added to watchlist"
                 } else {
-                    if (wasInLibrary) "Eliminado de la biblioteca" else "Añadido a la biblioteca"
+                    if (wasInLibrary) "Removed from library" else "Added to library"
                 }
                 showMessage(message)
             }.onFailure { error ->
                 showMessage(
-                    message = error.message ?: "Error al actualizar la biblioteca",
+                    message = error.message ?: "Failed to update library",
                     isError = true
                 )
             }
@@ -955,11 +867,11 @@ class MetaDetailsViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         pickerPending = false,
-                        pickerError = error.message ?: "Error al cargar las listas",
+                        pickerError = error.message ?: "Failed to load lists",
                         showListPicker = false
                     )
                 }
-                showMessage(error.message ?: "Error al cargar las listas", isError = true)
+                showMessage(error.message ?: "Failed to load lists", isError = true)
             }
         }
     }
@@ -998,15 +910,15 @@ class MetaDetailsViewModel @Inject constructor(
                         pickerError = null
                     )
                 }
-                showMessage("Listas actualizadas")
+                showMessage("Lists updated")
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
                         pickerPending = false,
-                        pickerError = error.message ?: "Error al actualizar las listas"
+                        pickerError = error.message ?: "Failed to update lists"
                     )
                 }
-                showMessage(error.message ?: "Error al actualizar las listas", isError = true)
+                showMessage(error.message ?: "Failed to update lists", isError = true)
             }
         }
     }
@@ -1031,14 +943,14 @@ class MetaDetailsViewModel @Inject constructor(
             runCatching {
                 if (_uiState.value.isMovieWatched) {
                     watchProgressRepository.removeFromHistory(itemId)
-                    showMessage("Marcado como no visto")
+                    showMessage("Marked as unwatched")
                 } else {
                     watchProgressRepository.markAsCompleted(buildCompletedMovieProgress(meta))
-                    showMessage("Marcado como visto")
+                    showMessage("Marked as watched")
                 }
             }.onFailure { error ->
                 showMessage(
-                    message = error.message ?: "Error al actualizar el estado de visualización",
+                    message = error.message ?: "Failed to update watched status",
                     isError = true
                 )
             }
@@ -1063,14 +975,14 @@ class MetaDetailsViewModel @Inject constructor(
             runCatching {
                 if (isWatched) {
                     watchProgressRepository.removeFromHistory(itemId, season, episode)
-                    showMessage("Episodio marcado como no visto")
+                    showMessage("Episode marked as unwatched")
                 } else {
                     watchProgressRepository.markAsCompleted(buildCompletedEpisodeProgress(meta, video))
-                    showMessage("Episodio marcado como visto")
+                    showMessage("Episode marked as watched")
                 }
             }.onFailure { error ->
                 showMessage(
-                    message = error.message ?: "Error al actualizar el estado de visualización del episodio",
+                    message = error.message ?: "Failed to update episode watched status",
                     isError = true
                 )
             }
@@ -1078,140 +990,6 @@ class MetaDetailsViewModel @Inject constructor(
             _uiState.update {
                 it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys - pendingKey)
             }
-        }
-    }
-
-    fun isSeasonFullyWatched(season: Int): Boolean {
-        val state = _uiState.value
-        val meta = state.meta ?: return false
-        val episodes = meta.videos.filter { it.season == season && it.episode != null }
-        if (episodes.isEmpty()) return false
-        return episodes.all { video ->
-            val s = video.season ?: return@all false
-            val e = video.episode ?: return@all false
-            state.episodeProgressMap[s to e]?.isCompleted() == true
-                || state.watchedEpisodes.contains(s to e)
-        }
-    }
-
-    private fun markSeasonWatched(season: Int) {
-        val meta = _uiState.value.meta ?: return
-        viewModelScope.launch {
-            val episodes = meta.videos.filter { it.season == season && it.episode != null }
-            val unwatched = episodes.filter { video ->
-                val s = video.season!!
-                val e = video.episode!!
-                val isWatched = _uiState.value.episodeProgressMap[s to e]?.isCompleted() == true
-                    || _uiState.value.watchedEpisodes.contains(s to e)
-                !isWatched
-            }
-            if (unwatched.isEmpty()) {
-                showMessage("Todos los episodios ya han sido vistos")
-                return@launch
-            }
-
-            val pendingKeys = unwatched.map { episodePendingKey(it) }.toSet()
-            _uiState.update {
-                it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys + pendingKeys)
-            }
-
-            var marked = 0
-            for (video in unwatched) {
-                val key = episodePendingKey(video)
-                runCatching {
-                    watchProgressRepository.markAsCompleted(buildCompletedEpisodeProgress(meta, video))
-                    marked++
-                }.onFailure { error ->
-                    Log.w(TAG, "Failed to mark S${video.season}E${video.episode} as watched: ${error.message}")
-                }
-                _uiState.update {
-                    it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys - key)
-                }
-            }
-
-            showMessage(if (marked == 1) "1 episodio marcado como visto" else "$marked episodios marcados como vistos")
-        }
-    }
-
-    private fun markSeasonUnwatched(season: Int) {
-        val meta = _uiState.value.meta ?: return
-        viewModelScope.launch {
-            val episodes = meta.videos.filter { it.season == season && it.episode != null }
-            val watched = episodes.filter { video ->
-                val s = video.season!!
-                val e = video.episode!!
-                _uiState.value.episodeProgressMap[s to e]?.isCompleted() == true
-                    || _uiState.value.watchedEpisodes.contains(s to e)
-            }
-            if (watched.isEmpty()) {
-                showMessage("No hay episodios vistos en esta temporada")
-                return@launch
-            }
-
-            val pendingKeys = watched.map { episodePendingKey(it) }.toSet()
-            _uiState.update {
-                it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys + pendingKeys)
-            }
-
-            var unmarked = 0
-            for (video in watched) {
-                val key = episodePendingKey(video)
-                runCatching {
-                    watchProgressRepository.removeFromHistory(itemId, video.season!!, video.episode!!)
-                    unmarked++
-                }.onFailure { error ->
-                    Log.w(TAG, "Failed to unmark S${video.season}E${video.episode}: ${error.message}")
-                }
-                _uiState.update {
-                    it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys - key)
-                }
-            }
-
-            showMessage(if (unmarked == 1) "1 episodio marcado como no visto" else "$unmarked episodios marcados como no vistos")
-        }
-    }
-
-    private fun markPreviousEpisodesWatched(video: Video) {
-        val meta = _uiState.value.meta ?: return
-        val targetSeason = video.season ?: return
-        val targetEpisode = video.episode ?: return
-
-        viewModelScope.launch {
-            val previous = meta.videos.filter { v ->
-                v.season == targetSeason && v.episode != null && v.episode < targetEpisode
-            }
-            val unwatched = previous.filter { v ->
-                val s = v.season!!
-                val e = v.episode!!
-                val isWatched = _uiState.value.episodeProgressMap[s to e]?.isCompleted() == true
-                    || _uiState.value.watchedEpisodes.contains(s to e)
-                !isWatched
-            }
-            if (unwatched.isEmpty()) {
-                showMessage("Todos los episodios anteriores ya han sido vistos")
-                return@launch
-            }
-
-            val pendingKeys = unwatched.map { episodePendingKey(it) }.toSet()
-            _uiState.update {
-                it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys + pendingKeys)
-            }
-
-            var marked = 0
-            for (ep in unwatched) {
-                val key = episodePendingKey(ep)
-                runCatching {
-                    watchProgressRepository.markAsCompleted(buildCompletedEpisodeProgress(meta, ep))
-                    marked++
-                }.onFailure { error ->
-                    Log.w(TAG, "Failed to mark S${ep.season}E${ep.episode} as watched: ${error.message}")
-                }
-                _uiState.update {
-                    it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys - key)
-                }
-            }
-
-            showMessage(if (marked == 1) "1 episodio anterior marcado como visto" else "$marked episodios anteriores marcados como vistos")
         }
     }
 
@@ -1259,26 +1037,16 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private fun showMessage(message: String, isError: Boolean = false) {
-        _uiState.update { state ->
-            if (state.userMessage == message && state.userMessageIsError == isError) {
-                state
-            } else {
-                state.copy(
-                    userMessage = message,
-                    userMessageIsError = isError
-                )
-            }
+        _uiState.update {
+            it.copy(
+                userMessage = message,
+                userMessageIsError = isError
+            )
         }
     }
 
     private fun clearMessage() {
-        _uiState.update { state ->
-            if (state.userMessage == null && !state.userMessageIsError) {
-                state
-            } else {
-                state.copy(userMessage = null, userMessageIsError = false)
-            }
-        }
+        _uiState.update { it.copy(userMessage = null, userMessageIsError = false) }
     }
 
     private fun extractImdbId(rawId: String?): String? {
@@ -1329,9 +1097,7 @@ class MetaDetailsViewModel @Inject constructor(
 
         trailerFetchJob?.cancel()
         trailerFetchJob = viewModelScope.launch {
-            _uiState.update { state ->
-                if (state.isTrailerLoading) state else state.copy(isTrailerLoading = true)
-            }
+            _uiState.update { it.copy(isTrailerLoading = true) }
 
             val year = meta.releaseInfo?.split("-")?.firstOrNull()
 
@@ -1355,13 +1121,7 @@ class MetaDetailsViewModel @Inject constructor(
                 type = type
             )
 
-            _uiState.update { state ->
-                if (state.trailerUrl == url && !state.isTrailerLoading) {
-                    state
-                } else {
-                    state.copy(trailerUrl = url, isTrailerLoading = false)
-                }
-            }
+            _uiState.update { it.copy(trailerUrl = url, isTrailerLoading = false) }
 
             if (url != null && isPlayButtonFocused) {
                 startIdleTimer()
@@ -1379,37 +1139,34 @@ class MetaDetailsViewModel @Inject constructor(
 
         idleTimerJob = viewModelScope.launch {
             delay(trailerDelayMs)
-            setTrailerPlaybackState(
-                isPlaying = true,
-                showControls = false,
-                hideLogo = false
-            )
+            _uiState.update {
+                it.copy(
+                    isTrailerPlaying = true,
+                    showTrailerControls = false,
+                    hideLogoDuringTrailer = false
+                )
+            }
         }
     }
 
     private fun handlePlayButtonFocused() {
-        if (isPlayButtonFocused) return
         isPlayButtonFocused = true
         startIdleTimer()
     }
 
     private fun handleUserInteraction() {
-        val state = _uiState.value
-        val shouldStopAutoTrailer = state.isTrailerPlaying && !state.showTrailerControls
-        val hasActiveIdleTimer = idleTimerJob?.isActive == true
-        if (!isPlayButtonFocused && !hasActiveIdleTimer && !shouldStopAutoTrailer) {
-            return
-        }
-
         idleTimerJob?.cancel()
         isPlayButtonFocused = false
 
-        if (shouldStopAutoTrailer) {
-            setTrailerPlaybackState(
-                isPlaying = false,
-                showControls = false,
-                hideLogo = false
-            )
+        val state = _uiState.value
+        if (state.isTrailerPlaying && !state.showTrailerControls) {
+            _uiState.update {
+                it.copy(
+                    isTrailerPlaying = false,
+                    showTrailerControls = false,
+                    hideLogoDuringTrailer = false
+                )
+            }
         }
     }
 
@@ -1418,26 +1175,29 @@ class MetaDetailsViewModel @Inject constructor(
         if (state.trailerUrl.isNullOrBlank()) return
         idleTimerJob?.cancel()
         isPlayButtonFocused = false
-        setTrailerPlaybackState(
-            isPlaying = true,
-            showControls = true,
-            hideLogo = true
-        )
+        _uiState.update {
+            it.copy(
+                isTrailerPlaying = true,
+                showTrailerControls = true,
+                hideLogoDuringTrailer = true
+            )
+        }
     }
 
     private fun handleTrailerEnded() {
         isPlayButtonFocused = false
-        setTrailerPlaybackState(
-            isPlaying = false,
-            showControls = false,
-            hideLogo = false
-        )
+        _uiState.update {
+            it.copy(
+                isTrailerPlaying = false,
+                showTrailerControls = false,
+                hideLogoDuringTrailer = false
+            )
+        }
     }
 
     override fun onCleared() {
         super.onCleared()
         idleTimerJob?.cancel()
         trailerFetchJob?.cancel()
-        nextToWatchJob?.cancel()
     }
 }

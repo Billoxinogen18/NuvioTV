@@ -82,7 +82,7 @@ internal fun PlayerRuntimeController.saveWatchProgressIfNeeded() {
     
     if (kotlin.math.abs(currentPosition - lastSavedPosition) >= saveThresholdMs) {
         lastSavedPosition = currentPosition
-        saveWatchProgressInternal(currentPosition, duration, syncRemote = false)
+        saveWatchProgressInternal(currentPosition, duration)
     }
 }
 
@@ -103,7 +103,7 @@ internal fun PlayerRuntimeController.getEffectiveDuration(position: Long): Long 
     return effectiveDuration
 }
 
-internal fun PlayerRuntimeController.saveWatchProgressInternal(position: Long, duration: Long, syncRemote: Boolean = true) {
+internal fun PlayerRuntimeController.saveWatchProgressInternal(position: Long, duration: Long) {
     
     if (contentId.isNullOrEmpty() || contentType.isNullOrEmpty()) return
     
@@ -129,7 +129,7 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(position: Long, d
     )
 
     scope.launch {
-        watchProgressRepository.saveProgress(progress, syncRemote = syncRemote)
+        watchProgressRepository.saveProgress(progress)
     }
 }
 
@@ -623,16 +623,26 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         PlayerEvent.OnRetry -> {
             hasRenderedFirstFrame = false
             hasRetriedCurrentStreamAfter416 = false
+            hasHandledStreamCompletion = false
+            failedStreamFingerprints.clear()
             resetNextEpisodeCardState(clearEpisode = false)
             _uiState.update { state ->
                 state.copy(
                     error = null,
                     showLoadingOverlay = state.loadingOverlayEnabled,
-                    showSubtitleDelayOverlay = false
+                    showSubtitleDelayOverlay = false,
+                    loadingProgress = 0f,
+                    exitPlayerRequested = false
                 )
             }
             releasePlayer()
-            initializePlayer(currentStreamUrl, currentHeaders)
+            initializePlayer(
+                if (!currentInfoHash.isNullOrBlank()) "" else currentStreamUrl,
+                currentHeaders
+            )
+        }
+        PlayerEvent.OnConsumeExitPlayerRequest -> {
+            _uiState.update { it.copy(exitPlayerRequested = false) }
         }
         PlayerEvent.OnParentalGuideHide -> {
             _uiState.update { it.copy(showParentalGuide = false) }

@@ -5,6 +5,8 @@ import android.media.audiofx.AudioEffect
 
 internal fun PlayerRuntimeController.releasePlayer() {
     flushPlaybackSnapshotForSwitchOrExit()
+    autoFailoverJob?.cancel()
+    autoFailoverJob = null
 
     notifyAudioSessionUpdate(false)
 
@@ -29,6 +31,8 @@ internal fun PlayerRuntimeController.releasePlayer() {
     hideSubtitleDelayOverlayJob?.cancel()
     nextEpisodeAutoPlayJob?.cancel()
     nextEpisodeAutoPlayJob = null
+    torrentPlaybackEngine.unregisterPlayback(currentTorrentBridgeKey)
+    currentTorrentBridgeKey = null
     _exoPlayer?.release()
     _exoPlayer = null
 }

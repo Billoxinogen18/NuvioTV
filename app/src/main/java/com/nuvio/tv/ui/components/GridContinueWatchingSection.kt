@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -26,8 +24,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import androidx.compose.ui.res.stringResource
-import com.nuvio.tv.R
 import com.nuvio.tv.ui.screens.home.ContinueWatchingItem
 import com.nuvio.tv.ui.theme.NuvioColors
 
@@ -45,24 +41,16 @@ fun GridContinueWatchingSection(
     var optionsItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
     val itemFocusRequester = remember { FocusRequester() }
     val focusRequesters = remember(items.size) { List(items.size) { FocusRequester() } }
-    var lastFocusedIndex by remember { mutableIntStateOf(-1) }
-    var lastRequestedFocusIndex by remember { mutableIntStateOf(-1) }
+    var lastFocusedIndex by remember { mutableStateOf(-1) }
     var pendingFocusIndex by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(focusedItemIndex, items) {
+    LaunchedEffect(focusedItemIndex) {
         if (focusedItemIndex >= 0 && focusedItemIndex < items.size) {
-            if (lastRequestedFocusIndex == focusedItemIndex) return@LaunchedEffect
-            var focused = false
-            for (attempt in 0 until 3) {
-                withFrameNanos { }
-                focused = runCatching { itemFocusRequester.requestFocus() }.isSuccess
-                if (focused) break
+            kotlinx.coroutines.delay(100)
+            try {
+                itemFocusRequester.requestFocus()
+            } catch (_: IllegalStateException) {
             }
-            if (focused) {
-                lastRequestedFocusIndex = focusedItemIndex
-            }
-        } else {
-            lastRequestedFocusIndex = -1
         }
     }
 
@@ -74,7 +62,7 @@ fun GridContinueWatchingSection(
         ) {
             Column {
                 Text(
-                    text = stringResource(R.string.continue_watching),
+                    text = "Continue Watching",
                     style = MaterialTheme.typography.headlineMedium,
                     color = NuvioColors.TextPrimary
                 )
@@ -90,12 +78,10 @@ fun GridContinueWatchingSection(
         ) {
             itemsIndexed(
                 items = items,
-                key = { _, item ->
+                key = { index, item ->
                     when (item) {
-                        is ContinueWatchingItem.InProgress ->
-                            "cw_${item.progress.contentId}_${item.progress.videoId}_${item.progress.season ?: -1}_${item.progress.episode ?: -1}"
-                        is ContinueWatchingItem.NextUp ->
-                            "nextup_${item.info.contentId}_${item.info.videoId}_${item.info.season}_${item.info.episode}"
+                        is ContinueWatchingItem.InProgress -> "cw_${item.progress.videoId}_$index"
+                        is ContinueWatchingItem.NextUp -> "nextup_${item.info.videoId}_$index"
                     }
                 }
             ) { index, progress ->
@@ -113,7 +99,7 @@ fun GridContinueWatchingSection(
                     onLongPress = { optionsItem = progress },
                     modifier = focusModifier
                         .onFocusChanged { focusState ->
-                            if (focusState.isFocused && lastFocusedIndex != index) {
+                            if (focusState.isFocused) {
                                 lastFocusedIndex = index
                             }
                         },
@@ -145,14 +131,10 @@ fun GridContinueWatchingSection(
     LaunchedEffect(items.size, pendingFocusIndex) {
         val target = pendingFocusIndex
         if (target != null && target >= 0 && target < focusRequesters.size) {
-            var focused = false
-            for (attempt in 0 until 3) {
-                withFrameNanos { }
-                focused = runCatching { focusRequesters[target].requestFocus() }.isSuccess
-                if (focused) break
-            }
-            if (focused) {
-                lastRequestedFocusIndex = target
+            kotlinx.coroutines.delay(100)
+            try {
+                focusRequesters[target].requestFocus()
+            } catch (_: IllegalStateException) {
             }
             pendingFocusIndex = null
         }

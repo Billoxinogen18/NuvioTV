@@ -5,6 +5,8 @@ import android.media.audiofx.LoudnessEnhancer
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import com.nuvio.tv.core.player.NetworkProfileProvider
+import com.nuvio.tv.core.torrent.TorrentPlaybackEngine
 import com.nuvio.tv.data.local.NextEpisodeThresholdMode
 import com.nuvio.tv.data.local.PlayerSettingsDataStore
 import com.nuvio.tv.data.local.StreamLinkCacheDataStore
@@ -40,6 +42,8 @@ class PlayerRuntimeController(
     internal val skipIntroRepository: SkipIntroRepository,
     internal val playerSettingsDataStore: PlayerSettingsDataStore,
     internal val streamLinkCacheDataStore: StreamLinkCacheDataStore,
+    internal val networkProfileProvider: NetworkProfileProvider,
+    internal val torrentPlaybackEngine: TorrentPlaybackEngine,
     internal val layoutPreferenceDataStore: com.nuvio.tv.data.local.LayoutPreferenceDataStore,
     internal val watchedItemsPreferences: com.nuvio.tv.data.local.WatchedItemsPreferences,
     savedStateHandle: SavedStateHandle,
@@ -65,7 +69,10 @@ class PlayerRuntimeController(
     )
 
     internal val navigationArgs = PlayerNavigationArgs.from(savedStateHandle)
-    internal val initialStreamUrl: String = navigationArgs.streamUrl
+    internal val initialStreamUrl: String = navigationArgs.streamUrl.orEmpty()
+    internal val initialInfoHash: String? = navigationArgs.infoHash
+    internal val initialFileIdx: Int? = navigationArgs.fileIdx
+    internal val initialSources: List<String>? = navigationArgs.sources
     internal val title: String = navigationArgs.title
     internal val streamName: String? = navigationArgs.streamName
     internal val year: String? = navigationArgs.year
@@ -85,6 +92,10 @@ class PlayerRuntimeController(
     internal val mediaSourceFactory = PlayerMediaSourceFactory()
 
     internal var currentStreamUrl: String = initialStreamUrl
+    internal var currentInfoHash: String? = initialInfoHash
+    internal var currentTorrentFileIdx: Int? = initialFileIdx
+    internal var currentTorrentSources: List<String>? = initialSources
+    internal var currentTorrentBridgeKey: String? = null
     internal var currentHeaders: Map<String, String> = PlayerMediaSourceFactory.parseHeaders(headersJson)
 
     fun getCurrentStreamUrl(): String = currentStreamUrl
@@ -131,6 +142,7 @@ class PlayerRuntimeController(
     internal var hideStreamSourceIndicatorJob: Job? = null
     internal var hideSubtitleDelayOverlayJob: Job? = null
     internal var nextEpisodeAutoPlayJob: Job? = null
+    internal var autoFailoverJob: Job? = null
     internal var sourceStreamsJob: Job? = null
     internal var sourceStreamsCacheRequestKey: String? = null
     
@@ -143,6 +155,7 @@ class PlayerRuntimeController(
     internal var playbackStartedForParentalGuide = false
     internal var hasRenderedFirstFrame = false
     internal var shouldEnforceAutoplayOnFirstReady = true
+    internal var hasHandledStreamCompletion = false
     internal var metaVideos: List<Video> = emptyList()
     internal var nextEpisodeVideo: Video? = null
     internal var userPausedManually = false
@@ -184,6 +197,7 @@ class PlayerRuntimeController(
     internal var currentScrobbleItem: TraktScrobbleItem? = null
     internal var hasSentScrobbleStartForCurrentItem: Boolean = false
     internal var hasSentCompletionScrobbleForCurrentItem: Boolean = false
+    internal val failedStreamFingerprints: MutableSet<String> = linkedSetOf()
     internal var episodeStreamsJob: Job? = null
     internal var episodeStreamsCacheRequestKey: String? = null
     internal val streamCacheKey: String? by lazy {

@@ -62,6 +62,13 @@ class StartupSyncService @Inject constructor(
                         val started = scheduleStartupPull(state.userId, force = force)
                         if (force && started) forceSyncRequested = false
                     }
+                    is AuthState.Anonymous -> {
+                        startupPullJob?.cancel()
+                        startupPullJob = null
+                        lastPulledKey = null
+                        forceSyncRequested = false
+                        pendingResyncKey = null
+                    }
                     is AuthState.SignedOut -> {
                         startupPullJob?.cancel()
                         startupPullJob = null

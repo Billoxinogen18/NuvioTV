@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -34,7 +33,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
-import dagger.Lazy
 
 @Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,7 +45,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
     private val watchedItemsSyncService: WatchedItemsSyncService,
     private val authManager: AuthManager,
     private val metaRepository: MetaRepository,
-    private val tvRecommendationManagerLazy: Lazy<TvRecommendationManager>
+    private val tvRecommendationManager: TvRecommendationManager
 ) : WatchProgressRepository {
     companion object {
         private const val TAG = "WatchProgressRepo"
@@ -217,17 +215,12 @@ class WatchProgressRepositoryImpl @Inject constructor(
     }
 
     override val allProgress: Flow<List<WatchProgress>>
-        get() = traktAuthDataStore.isEffectivelyAuthenticated
+        get() = traktAuthDataStore.isAuthenticated
             .distinctUntilChanged()
             .flatMapLatest { isAuthenticated ->
                 if (isAuthenticated) {
                     combine(
-                        traktProgressService.observeAllProgress()
-                            .onStart {
-                                // Emit local-cache-backed continue watching immediately on app start
-                                // while the first Trakt snapshot is still loading.
-                                emit(emptyList())
-                            },
+                        traktProgressService.observeAllProgress(),
                         watchProgressPreferences.allRawProgress,
                         metadataState
                     ) { remoteItems, localItems, metadataMap ->
@@ -250,7 +243,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
         get() = allProgress.map { list -> list.filter { it.isInProgress() } }
 
     override fun getProgress(contentId: String): Flow<WatchProgress?> {
-        return traktAuthDataStore.isEffectivelyAuthenticated
+        return traktAuthDataStore.isAuthenticated
             .distinctUntilChanged()
             .flatMapLatest { isAuthenticated ->
                 if (isAuthenticated) {
@@ -266,7 +259,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
     }
 
     override fun getEpisodeProgress(contentId: String, season: Int, episode: Int): Flow<WatchProgress?> {
-        return traktAuthDataStore.isEffectivelyAuthenticated
+        return traktAuthDataStore.isAuthenticated
             .distinctUntilChanged()
             .flatMapLatest { isAuthenticated ->
                 if (isAuthenticated) {
@@ -282,7 +275,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
     }
 
     override fun getAllEpisodeProgress(contentId: String): Flow<Map<Pair<Int, Int>, WatchProgress>> {
-        return traktAuthDataStore.isEffectivelyAuthenticated
+        return traktAuthDataStore.isAuthenticated
             .distinctUntilChanged()
             .flatMapLatest { isAuthenticated ->
                 if (isAuthenticated) {
@@ -307,30 +300,21 @@ class WatchProgressRepositoryImpl @Inject constructor(
     }
 
     override fun isWatched(contentId: String, season: Int?, episode: Int?): Flow<Boolean> {
-        return traktAuthDataStore.isEffectivelyAuthenticated
+        return traktAuthDataStore.isAuthenticated
             .distinctUntilChanged()
             .flatMapLatest { isAuthenticated ->
                 if (!isAuthenticated) {
                     val progressFlow = if (season != null && episode != null) {
                         watchProgressPreferences.getEpisodeProgress(contentId, season, episode)
+                            .map { it?.isCompleted() == true }
                     } else {
                         watchProgressPreferences.getProgress(contentId)
+                            .map { it?.isCompleted() == true }
                     }
                     return@flatMapLatest combine(
                         progressFlow,
                         watchedItemsPreferences.isWatched(contentId, season, episode)
-                    ) { progressEntry, itemWatched ->
-                        val hasStartedReplay = progressEntry?.let { entry ->
-                            !entry.isCompleted() &&
-                                (entry.position > 0L || entry.progressPercent?.let { it > 0f } == true)
-                        } == true
-
-                        if (hasStartedReplay) {
-                            false
-                        } else {
-                            (progressEntry?.isCompleted() == true) || itemWatched
-                        }
-                    }
+                    ) { progressWatched, itemWatched -> progressWatched || itemWatched }
                 }
 
                 if (season != null && episode != null) {
@@ -345,24 +329,16 @@ class WatchProgressRepositoryImpl @Inject constructor(
             }
     }
 
-    override suspend fun saveProgress(progress: WatchProgress, syncRemote: Boolean) {
-        if (traktAuthDataStore.isEffectivelyAuthenticated.first()) {
+    override suspend fun saveProgress(progress: WatchProgress) {
+        if (traktAuthDataStore.isAuthenticated.first()) {
             traktProgressService.applyOptimisticProgress(progress)
             watchProgressPreferences.saveProgress(progress)
             triggerRecommendationUpdate(progress)
             return
         }
         watchProgressPreferences.saveProgress(progress)
+        triggerRemoteSync()
         triggerRecommendationUpdate(progress)
-        
-        if (syncRemote && authManager.isAuthenticated) {
-            syncScope.launch {
-                watchProgressSyncService.pushSingleToRemote(progressKey(progress), progress)
-                    .onFailure { error ->
-                        Log.w(TAG, "Failed single progress push; falling back to full sync next cycle", error)
-                    }
-            }
-        }
         if (progress.isCompleted()) {
             watchedItemsPreferences.markAsWatched(
                 WatchedItem(
@@ -379,7 +355,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
     }
 
     override suspend fun removeProgress(contentId: String, season: Int?, episode: Int?) {
-        val isAuthenticated = traktAuthDataStore.isEffectivelyAuthenticated.first()
+        val isAuthenticated = traktAuthDataStore.isAuthenticated.first()
         Log.d(
             TAG,
             "removeProgress called contentId=$contentId season=$season episode=$episode authenticated=$isAuthenticated"
@@ -388,7 +364,6 @@ class WatchProgressRepositoryImpl @Inject constructor(
             traktProgressService.applyOptimisticRemoval(contentId, season, episode)
             traktProgressService.removeProgress(contentId, season, episode)
             watchProgressPreferences.removeProgress(contentId, season, episode)
-            triggerRecommendationRemoval(contentId)
             return
         }
         val remoteDeleteKeys = resolveRemoteDeleteKeys(contentId, season, episode)
@@ -400,14 +375,12 @@ class WatchProgressRepositoryImpl @Inject constructor(
                 }
         }
         triggerRemoteSync()
-        triggerRecommendationRemoval(contentId)
     }
 
     override suspend fun removeFromHistory(contentId: String, season: Int?, episode: Int?) {
-        if (traktAuthDataStore.isEffectivelyAuthenticated.first()) {
+        if (traktAuthDataStore.isAuthenticated.first()) {
             traktProgressService.removeFromHistory(contentId, season, episode)
             watchProgressPreferences.removeProgress(contentId, season, episode)
-            triggerRecommendationRemoval(contentId)
             return
         }
         val remoteDeleteKeys = resolveRemoteDeleteKeys(contentId, season, episode)
@@ -421,11 +394,10 @@ class WatchProgressRepositoryImpl @Inject constructor(
         }
         triggerRemoteSync()
         triggerWatchedItemsSync()
-        triggerRecommendationRemoval(contentId)
     }
 
     override suspend fun markAsCompleted(progress: WatchProgress) {
-        if (traktAuthDataStore.isEffectivelyAuthenticated.first()) {
+        if (traktAuthDataStore.isAuthenticated.first()) {
             val now = System.currentTimeMillis()
             val duration = progress.duration.takeIf { it > 0L } ?: 1L
             val completed = progress.copy(
@@ -467,7 +439,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clearAll() {
-        if (traktAuthDataStore.isEffectivelyAuthenticated.first()) {
+        if (traktAuthDataStore.isAuthenticated.first()) {
             traktProgressService.clearOptimistic()
             watchProgressPreferences.clearAll()
             return
@@ -507,26 +479,14 @@ class WatchProgressRepositoryImpl @Inject constructor(
 
     /**
      * Fire-and-forget update of TV Home Screen recommendation channels.
-     * Failures are silently swallowed and never propagate to the caller.
+     * Failures are logged but never propagate to the caller.
      */
     private fun triggerRecommendationUpdate(progress: WatchProgress) {
         syncScope.launch {
             try {
-                tvRecommendationManagerLazy.get().onProgressUpdated(progress)
-            } catch (_: Exception) {
-            }
-        }
-    }
-
-    /**
-     * Fire-and-forget removal of a Watch Next entry and Continue Watching channel refresh.
-     * Failures are silently swallowed and never propagate to the caller.
-     */
-    private fun triggerRecommendationRemoval(contentId: String) {
-        syncScope.launch {
-            try {
-                tvRecommendationManagerLazy.get().onProgressRemoved(contentId)
-            } catch (_: Exception) {
+                tvRecommendationManager.onProgressUpdated(progress)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to update TV recommendations", e)
             }
         }
     }

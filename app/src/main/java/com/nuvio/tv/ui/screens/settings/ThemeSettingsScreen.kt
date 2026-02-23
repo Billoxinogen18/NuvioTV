@@ -91,7 +91,10 @@ fun ThemeSettingsContent(
             null to strLanguageSystem,
             "en" to "English",
             "pl" to "Polski",
-            "it" to "Italiano"
+            "it" to "Italiano",
+            "hr" to "Hrvatski",
+            "fr" to "Français",
+            "es" to "Español"
         )
     }
     var selectedTag by remember {

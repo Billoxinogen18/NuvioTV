@@ -31,7 +31,7 @@ data class HomeScreenFocusState(
 
     /**
      * Map of catalog row keys to their horizontal scroll positions.
-     * Key format: "${addonId}_${type}_${catalogId}"
+     * Key format: "${addonBaseUrl}_${addonId}_${type}_${catalogId}"
      */
     val catalogRowScrollStates: Map<String, Int> = emptyMap(),
 

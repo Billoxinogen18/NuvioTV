@@ -40,29 +40,20 @@ fun ClassicHomeContent(
     onNavigateToDetail: (String, String, String) -> Unit,
     onContinueWatchingClick: (ContinueWatchingItem) -> Unit,
     onNavigateToCatalogSeeAll: (String, String, String) -> Unit,
+    onLoadMoreCatalog: (String, String, String) -> Unit,
     onRemoveContinueWatching: (String, Int?, Int?, Boolean) -> Unit,
     onRequestTrailerPreview: (MetaPreview) -> Unit,
     onItemFocus: (MetaPreview) -> Unit = {},
     onSaveFocusState: (Int, Int, Int, Int, Map<String, Int>) -> Unit
 ) {
 
-    val columnListState = rememberLazyListState(
-        initialFirstVisibleItemIndex = focusState.verticalScrollIndex,
-        initialFirstVisibleItemScrollOffset = focusState.verticalScrollOffset
-    )
+    val columnListState = rememberLazyListState()
 
     LaunchedEffect(focusState.verticalScrollIndex, focusState.verticalScrollOffset) {
-        val targetIndex = focusState.verticalScrollIndex
-        val targetOffset = focusState.verticalScrollOffset
-        if (columnListState.firstVisibleItemIndex == targetIndex &&
-            columnListState.firstVisibleItemScrollOffset == targetOffset
-        ) {
-            return@LaunchedEffect
-        }
-        if (targetIndex > 0 || targetOffset > 0) {
+        if (focusState.verticalScrollIndex > 0 || focusState.verticalScrollOffset > 0) {
             columnListState.scrollToItem(
-                targetIndex,
-                targetOffset
+                focusState.verticalScrollIndex,
+                focusState.verticalScrollOffset
             )
         }
     }
@@ -77,6 +68,7 @@ fun ClassicHomeContent(
     // Store scroll state for each row to persist position during recycling
     val rowStates = remember { mutableMapOf<String, LazyListState>() }
     val rowFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    val loadMoreRequestedTotals = remember { mutableMapOf<String, Int>() }
 
     var restoringFocus by remember { mutableStateOf(focusState.hasSavedFocus) }
     val heroFocusRequester = remember { FocusRequester() }
@@ -89,12 +81,13 @@ fun ClassicHomeContent(
         uiState.catalogRows.filter { it.items.isNotEmpty() }
     }
     val visibleCatalogKeys = remember(visibleCatalogRows) {
-        visibleCatalogRows.mapTo(mutableSetOf()) { "${it.addonId}_${it.apiType}_${it.catalogId}" }
+        visibleCatalogRows.mapTo(mutableSetOf()) {
+            "${it.addonBaseUrl}_${it.addonId}_${it.apiType}_${it.catalogId}"
+        }
     }
 
     LaunchedEffect(visibleCatalogKeys) {
         rowStates.keys.retainAll(visibleCatalogKeys)
-        rowFocusRequesters.keys.retainAll(visibleCatalogKeys)
     }
 
     DisposableEffect(Unit) {
@@ -194,10 +187,10 @@ fun ClassicHomeContent(
 
         itemsIndexed(
             items = visibleCatalogRows,
-            key = { _, item -> "${item.addonId}_${item.apiType}_${item.catalogId}" },
+            key = { _, item -> "${item.addonBaseUrl}_${item.addonId}_${item.apiType}_${item.catalogId}" },
             contentType = { _, _ -> "catalog_row" }
         ) { index, catalogRow ->
-            val catalogKey = "${catalogRow.addonId}_${catalogRow.apiType}_${catalogRow.catalogId}"
+            val catalogKey = "${catalogRow.addonBaseUrl}_${catalogRow.addonId}_${catalogRow.apiType}_${catalogRow.catalogId}"
             val shouldRestoreFocus = restoringFocus && index == focusState.focusedRowIndex
             val shouldInitialFocusFirstCatalogRow =
                 shouldRequestInitialFocus &&
@@ -223,6 +216,8 @@ fun ClassicHomeContent(
                 showPosterLabels = uiState.posterLabelsEnabled,
                 showAddonName = uiState.catalogAddonNameEnabled,
                 showCatalogTypeSuffix = uiState.catalogTypeSuffixEnabled,
+                showSeeAllCard = !catalogRow.supportsSkip,
+                anchorFocusedItemToStart = true,
                 focusedPosterBackdropExpandEnabled = uiState.focusedPosterBackdropExpandEnabled,
                 focusedPosterBackdropExpandDelaySeconds = uiState.focusedPosterBackdropExpandDelaySeconds,
                 focusedPosterBackdropTrailerEnabled = uiState.focusedPosterBackdropTrailerEnabled,
@@ -248,6 +243,20 @@ fun ClassicHomeContent(
                     if (restoringFocus) restoringFocus = false
                     currentFocusSnapshot.rowIndex = index
                     currentFocusSnapshot.itemIndex = itemIndex
+                    val isNearEnd = itemIndex >= (catalogRow.items.size - 4).coerceAtLeast(0)
+                    if (!isNearEnd) {
+                        loadMoreRequestedTotals.remove(catalogKey)
+                    } else {
+                        val lastRequestedTotal = loadMoreRequestedTotals[catalogKey]
+                        if (catalogRow.supportsSkip &&
+                            catalogRow.hasMore &&
+                            !catalogRow.isLoading &&
+                            lastRequestedTotal != catalogRow.items.size
+                        ) {
+                            loadMoreRequestedTotals[catalogKey] = catalogRow.items.size
+                            onLoadMoreCatalog(catalogRow.catalogId, catalogRow.addonId, catalogRow.apiType)
+                        }
+                    }
                     // Update the state as well, though getOrPut handles creation
                     // rowStates[catalogKey] already holds the live state object
                 }

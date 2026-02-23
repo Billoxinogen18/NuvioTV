@@ -11,24 +11,28 @@ import kotlinx.coroutines.launch
 internal fun PlayerRuntimeController.fetchAddonSubtitles() {
     val id = contentId ?: return
     val type = contentType ?: return
-    
+
     scope.launch {
         _uiState.update { it.copy(isLoadingAddonSubtitles = true, addonSubtitlesError = null) }
-        
+
         try {
-            
-            val videoId = if (type == "series" && currentSeason != null && currentEpisode != null) {
-                "${id.split(":").firstOrNull() ?: id}:$currentSeason:$currentEpisode"
+            val normalizedType = type.lowercase()
+            val subtitleVideoId = if (
+                normalizedType in listOf("series", "tv") &&
+                currentSeason != null &&
+                currentEpisode != null
+            ) {
+                currentVideoId ?: "$id:$currentSeason:$currentEpisode"
             } else {
                 null
             }
-            
+
             val subtitles = subtitleRepository.getSubtitles(
-                type = type,
-                id = id.split(":").firstOrNull() ?: id, 
-                videoId = videoId
+                type = normalizedType,
+                id = id,
+                videoId = subtitleVideoId
             )
-            
+
             _uiState.update { 
                 it.copy(
                     addonSubtitles = subtitles,
@@ -143,8 +147,6 @@ internal fun PlayerRuntimeController.observeSubtitleSettings() {
             streamReuseLastLinkEnabled = settings.streamReuseLastLinkEnabled
             streamAutoPlayModeSetting = settings.streamAutoPlayMode
             streamAutoPlayNextEpisodeEnabledSetting = settings.streamAutoPlayNextEpisodeEnabled
-            streamAutoPlayPreferBingeGroupForNextEpisodeSetting =
-                settings.streamAutoPlayPreferBingeGroupForNextEpisode
             nextEpisodeThresholdModeSetting = settings.nextEpisodeThresholdMode
             nextEpisodeThresholdPercentSetting = settings.nextEpisodeThresholdPercent
             nextEpisodeThresholdMinutesBeforeEndSetting = settings.nextEpisodeThresholdMinutesBeforeEnd

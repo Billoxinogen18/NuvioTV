@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -36,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -44,9 +44,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.rememberAsyncImagePainter
@@ -54,7 +52,6 @@ import coil.decode.SvgDecoder
 import coil.request.ImageRequest
 import com.nuvio.tv.R
 import com.nuvio.tv.core.qr.QrCodeGenerator
-import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.repository.TraktProgressService
 import com.nuvio.tv.ui.theme.NuvioColors
 import kotlinx.coroutines.delay
@@ -65,27 +62,11 @@ fun TraktScreen(
     viewModel: TraktViewModel = hiltViewModel(),
     onBackPress: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsState()
     val primaryFocusRequester = remember { FocusRequester() }
     var showDisconnectConfirm by remember { mutableStateOf(false) }
     var showDaysCapDialog by remember { mutableStateOf(false) }
-    var showUnairedNextUpDialog by remember { mutableStateOf(false) }
-    val strAllHistory = stringResource(R.string.trakt_all_history)
-    val strDaysFormat = stringResource(R.string.trakt_days_format)
-    val cwWindowFormatter: (Int) -> String = { days ->
-        formatContinueWatchingWindow(days, strAllHistory) { strDaysFormat.format(it) }
-    }
-    val continueWatchingDayOptions = remember {
-        listOf(
-            14,
-            30,
-            60,
-            90,
-            180,
-            365,
-            TraktSettingsDataStore.CONTINUE_WATCHING_DAYS_CAP_ALL
-        )
-    }
+    val continueWatchingDayOptions = remember { listOf(14, 30, 60, 90, 180, 365) }
 
     BackHandler { onBackPress() }
 
@@ -123,7 +104,7 @@ fun TraktScreen(
         ) {
             Image(
                 painter = traktLogoPainter,
-                contentDescription = "Logo de Trakt",
+                contentDescription = "Trakt Logo",
                 modifier = Modifier.size(96.dp),
                 contentScale = ContentScale.Fit
             )
@@ -135,14 +116,14 @@ fun TraktScreen(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Sincroniza tu lista de seguimiento, progreso, continuar viendo, scrobbles y listas personales con Trakt.",
+                text = "Sync your watchlist, watch progress, continue watching, scrobbles, and personal lists with Trakt.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = NuvioColors.TextSecondary
             )
             if (uiState.mode == TraktConnectionMode.CONNECTED) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Conectado como ${uiState.username ?: "usuario de Trakt"}",
+                    text = "Connected as ${uiState.username ?: "Trakt user"}",
                     style = MaterialTheme.typography.titleMedium,
                     color = Color(0xFF7CFF9B)
                 )
@@ -167,7 +148,7 @@ fun TraktScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Inicio de sesión",
+                    text = "Account Login",
                     style = MaterialTheme.typography.titleLarge,
                     color = NuvioColors.TextPrimary
                 )
@@ -179,14 +160,14 @@ fun TraktScreen(
                             contentColor = NuvioColors.TextPrimary
                         )
                     ) {
-                        Text("Cancelar")
+                        Text("Cancel")
                     }
                 }
             }
 
             if (uiState.mode == TraktConnectionMode.AWAITING_APPROVAL) {
                 Text(
-                    text = "Ve a trakt.tv/activate e ingresa este código:",
+                    text = "Go to trakt.tv/activate and enter this code:",
                     style = MaterialTheme.typography.bodyLarge,
                     color = NuvioColors.TextSecondary
                 )
@@ -200,20 +181,20 @@ fun TraktScreen(
                 if (qrBitmap != null) {
                     Image(
                         bitmap = qrBitmap.asImageBitmap(),
-                        contentDescription = "QR de activación de Trakt",
+                        contentDescription = "Trakt activation QR",
                         modifier = Modifier.size(220.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
                 Text(
-                    text = "El código expira en ${formatDuration(remaining)}",
+                    text = "Code expires in ${formatDuration(remaining)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioColors.TextSecondary
                 )
             } else if (uiState.mode == TraktConnectionMode.CONNECTED) {
                 uiState.tokenExpiresAtMillis?.let { expiresAtMillis ->
                     Text(
-                        text = "El token de acceso de Trakt se actualiza en ${formatDuration((expiresAtMillis - nowMillis).coerceAtLeast(0L))}",
+                        text = "Trakt access token refreshes in ${formatDuration((expiresAtMillis - nowMillis).coerceAtLeast(0L))}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = NuvioColors.TextSecondary
                     )
@@ -226,7 +207,7 @@ fun TraktScreen(
                         contentColor = NuvioColors.TextPrimary
                     )
                 ) {
-                    Text("Desconectar")
+                    Text("Disconnect")
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 TraktConnectedStatsStrip(
@@ -235,7 +216,7 @@ fun TraktScreen(
                 )
             } else {
                 Text(
-                    text = "Presiona Iniciar sesión para autenticar el dispositivo con Trakt. Aquí aparecerá un código QR.",
+                    text = "Press Login to start Trakt device authentication. A QR code will appear here.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = NuvioColors.TextSecondary
                 )
@@ -248,11 +229,11 @@ fun TraktScreen(
                         contentColor = Color.Black
                     )
                 ) {
-                    Text("Iniciar sesión")
+                    Text("Login")
                 }
                 if (!uiState.credentialsConfigured) {
                     Text(
-                        text = "Falta TRAKT_CLIENT_ID / TRAKT_CLIENT_SECRET en local.properties.",
+                        text = "Missing TRAKT_CLIENT_ID / TRAKT_CLIENT_SECRET in local.properties.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFFFFB74D)
                     )
@@ -261,16 +242,10 @@ fun TraktScreen(
 
             if (uiState.mode == TraktConnectionMode.CONNECTED) {
                 SettingsActionRow(
-                    title = "Ventana de Continuar Viendo",
-                    subtitle = "Días de progreso de Trakt considerados para continuar viendo",
-                    value = "${uiState.continueWatchingDaysCap} días",
+                    title = "Continue Watching Window",
+                    subtitle = "Days of Trakt progress considered for continue watching",
+                    value = "${uiState.continueWatchingDaysCap} days",
                     onClick = { showDaysCapDialog = true }
-                )
-                SettingsActionRow(
-                    title = stringResource(R.string.trakt_unaired_next_up),
-                    subtitle = stringResource(R.string.trakt_unaired_next_up_subtitle),
-                    value = if (uiState.showUnairedNextUp) stringResource(R.string.trakt_unaired_shown) else stringResource(R.string.trakt_unaired_hidden),
-                    onClick = { showUnairedNextUpDialog = true }
                 )
             }
 
@@ -301,7 +276,7 @@ fun TraktScreen(
                         enabled = !uiState.isLoading,
                         modifier = Modifier.focusRequester(primaryFocusRequester)
                     ) {
-                        Text("Reintentar")
+                        Text("Retry")
                     }
                 }
                 Button(
@@ -311,7 +286,7 @@ fun TraktScreen(
                         contentColor = NuvioColors.TextPrimary
                     )
                 ) {
-                    Text("Atrás")
+                    Text("Back")
                 }
             }
         }
@@ -328,12 +303,12 @@ fun TraktScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Límite de Continuar Viendo",
+                    text = "Continue Watching Window",
                     style = MaterialTheme.typography.titleLarge,
                     color = NuvioColors.TextPrimary
                 )
                 Text(
-                    text = "Elige cuántos días de actividad de Trakt deben aparecer en la sección continuar viendo.",
+                    text = "Choose how many days of Trakt activity should appear in continue watching.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioColors.TextSecondary
                 )
@@ -356,7 +331,7 @@ fun TraktScreen(
                                     contentColor = if (selected) Color.Black else NuvioColors.TextPrimary
                                 )
                             ) {
-                                Text("$days días")
+                                Text("$days days")
                             }
                         }
                         if (rowOptions.size == 1) {
@@ -376,7 +351,7 @@ fun TraktScreen(
                             contentColor = NuvioColors.TextPrimary
                         )
                     ) {
-                        Text("Cancelar")
+                        Text("Cancel")
                     }
                 }
             }
@@ -394,12 +369,12 @@ fun TraktScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "¿Desconectar Trakt?",
+                    text = "Disconnect Trakt?",
                     style = MaterialTheme.typography.titleLarge,
                     color = NuvioColors.TextPrimary
                 )
                 Text(
-                    text = "Esto desconectará tu cuenta de Trakt de Nuvio.",
+                    text = "This will disconnect your Trakt account from Nuvio.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioColors.TextSecondary
                 )
@@ -416,7 +391,7 @@ fun TraktScreen(
                             contentColor = NuvioColors.TextPrimary
                         )
                     ) {
-                        Text("Desconectar")
+                        Text("Disconnect")
                     }
                     Button(
                         onClick = { showDisconnectConfirm = false },
@@ -425,7 +400,7 @@ fun TraktScreen(
                             contentColor = NuvioColors.TextPrimary
                         )
                     ) {
-                        Text("Cancelar")
+                        Text("Cancel")
                     }
                 }
             }
@@ -448,14 +423,14 @@ private fun TraktConnectedStatsStrip(
             stats?.totalWatchedHours?.let { "${it}h" } ?: "-"
         )
     }
-    val labels = listOf("Películas", "Series", "Episodios", "Horas vistas")
+    val labels = listOf("Movies", "Shows", "Episodes", "Watched Hours")
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            text = "En caché",
+            text = "Cached",
             style = MaterialTheme.typography.labelMedium,
             color = NuvioColors.TextTertiary
         )
@@ -521,17 +496,12 @@ private fun TraktStatItem(
 }
 
 @Composable
-private fun rememberRawSvgPainter(@RawRes iconRes: Int): Painter {
-    val context = LocalContext.current
-    val request = remember(iconRes, context) {
-        ImageRequest.Builder(context)
-            .data(iconRes)
-            .decoderFactory(SvgDecoder.Factory())
-            .crossfade(false)
-            .build()
-    }
-    return rememberAsyncImagePainter(model = request)
-}
+private fun rememberRawSvgPainter(@RawRes iconRes: Int) = rememberAsyncImagePainter(
+    model = ImageRequest.Builder(LocalContext.current)
+        .data(iconRes)
+        .decoderFactory(SvgDecoder.Factory())
+        .build()
+)
 
 private fun formatDuration(valueMs: Long): String {
     val totalSeconds = (valueMs / 1000L).coerceAtLeast(0L)

@@ -12,8 +12,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,11 +24,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
+import androidx.tv.material3.Text
 import com.nuvio.tv.ui.components.LoadingIndicator
 
 @Composable
@@ -34,8 +42,16 @@ fun LoadingOverlay(
     visible: Boolean,
     backdropUrl: String?,
     logoUrl: String?,
+    title: String,
+    progress: Float,
     modifier: Modifier = Modifier
 ) {
+    val clampedProgress = progress.coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (visible) clampedProgress else 0f,
+        animationSpec = tween(durationMillis = 260, easing = LinearEasing),
+        label = "loadingTitleProgress"
+    )
     val logoAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
         animationSpec = tween(durationMillis = 700, delayMillis = 400, easing = LinearEasing),
@@ -95,7 +111,7 @@ fun LoadingOverlay(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                if (!logoUrl.isNullOrBlank()) {
+                if (!logoUrl.isNullOrBlank() && title.isBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(LocalContext.current)
                             .data(logoUrl)
@@ -113,7 +129,43 @@ fun LoadingOverlay(
                         contentScale = ContentScale.Fit
                     )
                 } else {
-                    LoadingIndicator()
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .padding(horizontal = 56.dp)
+                    ) {
+                        if (title.isNotBlank()) {
+                            Text(
+                                text = title,
+                                color = Color.White.copy(alpha = 0.34f),
+                                fontSize = 40.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.width(maxWidth)
+                            )
+                            Text(
+                                text = title,
+                                color = Color.White.copy(alpha = 0.98f),
+                                fontSize = 40.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .width(maxWidth)
+                                    .drawWithContent {
+                                        val clipWidth = size.width * animatedProgress
+                                        clipRect(right = clipWidth) {
+                                            this@drawWithContent.drawContent()
+                                        }
+                                    }
+                                    .graphicsLayer {
+                                        scaleX = logoScale
+                                        scaleY = logoScale
+                                        alpha = logoAlpha
+                                    }
+                            )
+                        } else {
+                            LoadingIndicator()
+                        }
+                    }
                 }
             }
         }

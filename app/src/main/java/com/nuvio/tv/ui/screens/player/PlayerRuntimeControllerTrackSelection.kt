@@ -149,9 +149,7 @@ internal fun PlayerRuntimeController.selectAddonSubtitle(subtitle: Subtitle) {
 
         val normalizedLang = PlayerSubtitleUtils.normalizeLanguageCode(subtitle.lang)
         val addonTrackId = buildAddonSubtitleTrackId(subtitle)
-        val alreadyAttachedTrackIndex = _uiState.value.subtitleTracks.indexOfFirst {
-            it.trackId == addonTrackId
-        }
+        val alreadyAttachedTrackIndex = findAttachedAddonSubtitleTrackIndex(addonTrackId, normalizedLang)
 
         if (alreadyAttachedTrackIndex >= 0) {
             Log.d(
@@ -163,6 +161,30 @@ internal fun PlayerRuntimeController.selectAddonSubtitle(subtitle: Subtitle) {
             pendingAudioSelectionAfterSubtitleRefresh = null
 
             selectSubtitleTrack(alreadyAttachedTrackIndex)
+            _uiState.update {
+                it.copy(
+                    selectedAddonSubtitle = subtitle,
+                    selectedSubtitleTrackIndex = -1
+                )
+            }
+            return@let
+        }
+
+        val subtitleAlreadyAttachedToMediaItem = (
+            player.currentMediaItem
+                ?.localConfiguration
+                ?.subtitleConfigurations
+                ?.any { config -> config.uri.toString() == subtitle.url }
+            ) == true
+        if (subtitleAlreadyAttachedToMediaItem) {
+            pendingAddonSubtitleLanguage = normalizedLang
+            pendingAddonSubtitleTrackId = addonTrackId
+            player.trackSelectionParameters = player.trackSelectionParameters
+                .buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .setPreferredTextLanguage(normalizedLang)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .build()
             _uiState.update {
                 it.copy(
                     selectedAddonSubtitle = subtitle,
@@ -208,6 +230,26 @@ internal fun PlayerRuntimeController.selectAddonSubtitle(subtitle: Subtitle) {
                 selectedSubtitleTrackIndex = -1 
             )
         }
+    }
+}
+
+internal fun PlayerRuntimeController.findAttachedAddonSubtitleTrackIndex(
+    addonTrackId: String,
+    normalizedLang: String
+): Int {
+    val state = _uiState.value
+
+    val exactTrackIdIndex = state.subtitleTracks.indexOfFirst { it.trackId == addonTrackId }
+    if (exactTrackIdIndex >= 0) return exactTrackIdIndex
+
+    val addonTaggedIndex = state.subtitleTracks.indexOfFirst {
+        it.trackId?.startsWith(PlayerRuntimeController.ADDON_SUBTITLE_TRACK_ID_PREFIX) == true &&
+            PlayerSubtitleUtils.matchesLanguageCode(it.language, normalizedLang)
+    }
+    if (addonTaggedIndex >= 0) return addonTaggedIndex
+
+    return state.subtitleTracks.indexOfFirst {
+        PlayerSubtitleUtils.matchesLanguageCode(it.language, normalizedLang)
     }
 }
 

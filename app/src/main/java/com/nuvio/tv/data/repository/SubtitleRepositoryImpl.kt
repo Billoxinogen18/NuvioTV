@@ -93,18 +93,35 @@ class SubtitleRepositoryImpl @Inject constructor(
     }
     
     private fun supportsType(resource: com.nuvio.tv.domain.model.AddonResource, type: String, id: String): Boolean {
-        // Check if type is supported
-        if (resource.types.isNotEmpty() && !resource.types.contains(type)) {
-            return false
+        val requestedAliases = subtitleTypeAliases(type)
+        val declaredTypes = resource.types.map { it.trim().lowercase() }
+
+        if (declaredTypes.isNotEmpty()) {
+            val typeMatch = declaredTypes.any { declared ->
+                declared in requestedAliases ||
+                    declared == "*" ||
+                    declared == "all" ||
+                    declared == "other"
+            }
+            if (!typeMatch) return false
         }
-        
+
         // Check if id prefix is supported
         val idPrefixes = resource.idPrefixes
         if (idPrefixes != null && idPrefixes.isNotEmpty()) {
             return idPrefixes.any { prefix -> id.startsWith(prefix) }
         }
-        
+
         return true
+    }
+
+    private fun subtitleTypeAliases(type: String): Set<String> {
+        return when (type.trim().lowercase()) {
+            "series", "tv", "show" -> setOf("series", "tv", "show")
+            "movie", "film" -> setOf("movie", "film")
+            "anime" -> setOf("anime", "series", "tv", "show")
+            else -> setOf(type.trim().lowercase())
+        }
     }
 
     private fun isSubtitleResource(name: String): Boolean {

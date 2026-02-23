@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.repository.WatchProgressRepository
+import com.nuvio.tv.ui.screens.home.NextUpInfo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -174,6 +175,14 @@ class TvRecommendationManager @Inject constructor(
                 }
             }
         }
+    }
+
+    // Legacy API compatibility with callers that still resolve NextUpInfo in HomeViewModel.
+    // Next Up channel is currently retired in favor of Watch Next + New Releases.
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun updateNextUp(nextUpItems: List<NextUpInfo>) {
+        if (!shouldRun()) return
+        // Intentionally no-op.
     }
 
     /**

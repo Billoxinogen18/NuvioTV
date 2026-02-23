@@ -55,8 +55,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.MDBListRatings
 import com.nuvio.tv.domain.model.Video
@@ -79,6 +77,7 @@ fun HeroContentSection(
     nextEpisode: Video?,
     nextToWatch: NextToWatch?,
     onPlayClick: () -> Unit,
+    onPlayLongPress: () -> Unit = {},
     isInLibrary: Boolean,
     onToggleLibrary: () -> Unit,
     onLibraryLongPress: () -> Unit,
@@ -95,41 +94,6 @@ fun HeroContentSection(
     restorePlayFocusToken: Int = 0,
     onPlayFocusRestored: () -> Unit = {}
 ) {
-    val context = LocalContext.current
-    val isSeriesApi = remember(meta.apiType) {
-        meta.apiType.equals("series", ignoreCase = true) || meta.apiType.equals("tv", ignoreCase = true)
-    }
-    val logoModel = remember(context, meta.logo) {
-        meta.logo?.let { logo ->
-            ImageRequest.Builder(context)
-                .data(logo)
-                .crossfade(false)
-                .build()
-        }
-    }
-    val libraryAddPainter = rememberRawSvgPainter(
-        context = context,
-        rawRes = com.nuvio.tv.R.raw.library_add_plus
-    )
-    val trailerPainter = rememberRawSvgPainter(
-        context = context,
-        rawRes = com.nuvio.tv.R.raw.trailer_play_button
-    )
-    val strCreator = stringResource(R.string.hero_creator)
-    val strDirector = stringResource(R.string.hero_director)
-    val strWriter = stringResource(R.string.hero_writer)
-    val creditLine = remember(meta.director, meta.writer, isSeriesApi) {
-        val directorLine = meta.director.takeIf { it.isNotEmpty() }?.joinToString(", ")
-        val writerLine = meta.writer.takeIf { it.isNotEmpty() }?.joinToString(", ")
-        when {
-            !directorLine.isNullOrBlank() -> {
-                if (isSeriesApi) strCreator.format(directorLine) else strDirector.format(directorLine)
-            }
-            !writerLine.isNullOrBlank() -> strWriter.format(writerLine)
-            else -> null
-        }
-    }
-
     // Animate logo properties for trailer mode
     val logoHeight by animateDpAsState(
         targetValue = if (isTrailerPlaying) 60.dp else 100.dp,
@@ -163,7 +127,10 @@ fun HeroContentSection(
             // Logo/Title — always visible during trailer, animates size
             if (!meta.logo.isNullOrBlank() && !(isTrailerPlaying && hideLogoDuringTrailer)) {
                 AsyncImage(
-                    model = logoModel,
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(meta.logo)
+                        .crossfade(true)
+                        .build(),
                     contentDescription = meta.name,
                     modifier = Modifier
                         .height(logoHeight)
@@ -195,7 +162,7 @@ fun HeroContentSection(
                 exit = fadeOut(tween(300))
             ) {
                 Text(
-                    text = "Presiona atrás para salir del tráiler",
+                    text = "Press back to exit trailer",
                     style = MaterialTheme.typography.labelMedium,
                     color = NuvioColors.TextTertiary,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -215,10 +182,11 @@ fun HeroContentSection(
                     ) {
                         PlayButton(
                             text = nextToWatch?.displayText ?: when {
-                                nextEpisode != null -> "Reproducir S${nextEpisode.season?.toString()?.padStart(2, '0')}E${nextEpisode.episode?.toString()?.padStart(2, '0')}"
-                                else -> "Reproducir"
+                                nextEpisode != null -> "Play S${nextEpisode.season}, E${nextEpisode.episode}"
+                                else -> "Play"
                             },
                             onClick = onPlayClick,
+                            onLongPress = onPlayLongPress,
                             focusRequester = playButtonFocusRequester,
                             restoreFocusToken = restorePlayFocusToken,
                             onFocusRestored = onPlayFocusRestored
@@ -227,11 +195,14 @@ fun HeroContentSection(
                         ActionIconButton(
                             icon = if (isInLibrary) Icons.Default.Check else null,
                             painter = if (!isInLibrary) {
-                                libraryAddPainter
+                                rememberRawSvgPainter(
+                                    context = LocalContext.current,
+                                    rawRes = com.nuvio.tv.R.raw.library_add_plus
+                                )
                             } else {
                                 null
                             },
-                            contentDescription = if (isInLibrary) "Eliminar de la biblioteca" else "Añadir a la biblioteca",
+                            contentDescription = if (isInLibrary) "Remove from library" else "Add to library",
                             onClick = onToggleLibrary,
                             onLongPress = onLibraryLongPress
                         )
@@ -244,9 +215,9 @@ fun HeroContentSection(
                                     Icons.Default.VisibilityOff
                                 },
                                 contentDescription = if (isMovieWatched) {
-                                    "Marcar como no vista"
+                                    "Mark as unwatched"
                                 } else {
-                                    "Marcar como vista"
+                                    "Mark as watched"
                                 },
                                 onClick = onToggleMovieWatched,
                                 enabled = !isMovieWatchedPending,
@@ -257,9 +228,14 @@ fun HeroContentSection(
                         }
 
                         if (trailerAvailable) {
+                            val context = LocalContext.current
+                            val trailerPainter = rememberRawSvgPainter(
+                                context = context,
+                                rawRes = com.nuvio.tv.R.raw.trailer_play_button
+                            )
                             ActionIconButtonPainter(
                                 painter = trailerPainter,
-                                contentDescription = "Reproducir tráiler",
+                                contentDescription = "Play trailer",
                                 onClick = onTrailerClick
                             )
                         }
@@ -272,12 +248,12 @@ fun HeroContentSection(
                     val writerLine = meta.writer.takeIf { it.isNotEmpty() }?.joinToString(", ")
                     val creditLine = if (!directorLine.isNullOrBlank()) {
                         if (meta.apiType in listOf("series", "tv")) {
-                            "Creador: $directorLine"
+                            "Creator: $directorLine"
                         } else {
                             "Director: $directorLine"
                         }
                     } else if (!writerLine.isNullOrBlank()) {
-                        "Escritor: $writerLine"
+                        "Writer: $writerLine"
                     } else {
                         null
                     }
@@ -324,10 +300,12 @@ fun HeroContentSection(
 private fun PlayButton(
     text: String,
     onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
     restoreFocusToken: Int = 0,
     onFocusRestored: () -> Unit = {}
 ) {
+    var longPressTriggered by remember { mutableStateOf(false) }
     LaunchedEffect(restoreFocusToken) {
         if (restoreFocusToken > 0 && focusRequester != null) {
             focusRequester.requestFocusAfterFrames()
@@ -340,13 +318,50 @@ private fun PlayButton(
     )
 
     Button(
-        onClick = onClick,
+        onClick = {
+            if (longPressTriggered) {
+                longPressTriggered = false
+            } else {
+                onClick()
+            }
+        },
         modifier = Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 if (it.isFocused) {
                     onFocusRestored()
                 }
+            }
+            .onPreviewKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                if (onLongPress != null && native.action == AndroidKeyEvent.ACTION_DOWN) {
+                    if (native.keyCode == AndroidKeyEvent.KEYCODE_MENU) {
+                        longPressTriggered = true
+                        onLongPress()
+                        return@onPreviewKeyEvent true
+                    }
+
+                    val isSelectKey = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                        native.keyCode == AndroidKeyEvent.KEYCODE_ENTER ||
+                        native.keyCode == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
+                    if ((native.isLongPress || native.repeatCount > 0) && isSelectKey) {
+                        longPressTriggered = true
+                        onLongPress()
+                        return@onPreviewKeyEvent true
+                    }
+                }
+
+                if (native.action == AndroidKeyEvent.ACTION_UP && longPressTriggered) {
+                    val isSelectKey = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                        native.keyCode == AndroidKeyEvent.KEYCODE_ENTER ||
+                        native.keyCode == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER ||
+                        native.keyCode == AndroidKeyEvent.KEYCODE_MENU
+                    if (isSelectKey) {
+                        longPressTriggered = false
+                        return@onPreviewKeyEvent true
+                    }
+                }
+                false
             }
             .focusProperties { up = FocusRequester.Cancel },
         colors = ButtonDefaults.colors(
@@ -401,7 +416,7 @@ private fun ActionIconButtonPainter(
             containerColor = NuvioColors.BackgroundCard,
             focusedContainerColor = NuvioColors.Secondary,
             contentColor = NuvioColors.TextPrimary,
-            focusedContentColor = NuvioColors.OnSecondary
+            focusedContentColor = NuvioColors.OnPrimary
         ),
         border = IconButtonDefaults.border(
             focusedBorder = Border(
@@ -480,7 +495,7 @@ private fun ActionIconButton(
             containerColor = if (selected) selectedContainerColor else NuvioColors.BackgroundCard,
             focusedContainerColor = NuvioColors.Secondary,
             contentColor = if (selected) selectedContentColor else NuvioColors.TextPrimary,
-            focusedContentColor = NuvioColors.OnSecondary
+            focusedContentColor = NuvioColors.OnPrimary
         ),
         border = IconButtonDefaults.border(
             focusedBorder = Border(
@@ -513,7 +528,6 @@ private fun MetaInfoRow(
     meta: Meta,
     hideImdbRating: Boolean
 ) {
-    val context = LocalContext.current
     val genresText = remember(meta.genres) { meta.genres.joinToString(" • ") }
     val runtimeText = remember(meta.runtime) { meta.runtime?.let { formatRuntime(it) } }
     val yearText = remember(meta.releaseInfo) {
@@ -521,19 +535,6 @@ private fun MetaInfoRow(
     }
     val imdbRating = if (hideImdbRating) null else meta.imdbRating
     val shouldShowImdbRating = imdbRating != null
-    val imdbModel = remember(context) {
-        ImageRequest.Builder(context)
-            .data(com.nuvio.tv.R.raw.imdb_logo_2016)
-            .decoderFactory(SvgDecoder.Factory())
-            .build()
-    }
-    val secondaryItems = remember(meta.ageRating, meta.country, meta.language) {
-        buildList<String> {
-            meta.ageRating?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
-            meta.country?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
-            meta.language?.trim()?.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
-        }
-    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Primary row: Genres, Runtime, Release, Ratings
@@ -577,9 +578,16 @@ private fun MetaInfoRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    val context = LocalContext.current
+                    val imdbModel = remember {
+                        ImageRequest.Builder(context)
+                            .data(com.nuvio.tv.R.raw.imdb_logo_2016)
+                            .decoderFactory(SvgDecoder.Factory())
+                            .build()
+                    }
                     AsyncImage(
                         model = imdbModel,
-                        contentDescription = "Puntuación",
+                        contentDescription = "Rating",
                         modifier = Modifier.size(30.dp),
                         contentScale = ContentScale.Fit
                     )
@@ -594,7 +602,13 @@ private fun MetaInfoRow(
         }
 
         // Secondary row: Age Rating, Country, Language
-        if (secondaryItems.isNotEmpty()) {
+        val hasSecondaryInfo = meta.ageRating != null || meta.country != null || meta.language != null
+        if (hasSecondaryInfo) {
+            val secondaryItems = buildList<String> {
+                meta.ageRating?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
+                meta.country?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
+                meta.language?.trim()?.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
+            }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -624,7 +638,7 @@ private fun MDBListRatingsRow(ratings: MDBListRatings) {
             Triple("tmdb", com.nuvio.tv.R.raw.mdblist_tmdb, ratings.tmdb),
             Triple("letterboxd", com.nuvio.tv.R.raw.mdblist_letterboxd, ratings.letterboxd),
             Triple("tomatoes", com.nuvio.tv.R.raw.mdblist_tomatoes, ratings.tomatoes)
-        ).filter { it.third != null }
+        )
     }
 
     Row(
@@ -632,28 +646,29 @@ private fun MDBListRatingsRow(ratings: MDBListRatings) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         items.forEach { (provider, logoRes, rating) ->
-            val resolvedRating = rating ?: return@forEach
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val model = remember(context, logoRes) {
-                    ImageRequest.Builder(context)
-                        .data(logoRes)
-                        .decoderFactory(SvgDecoder.Factory())
-                        .build()
+            if (rating != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val model = remember(logoRes) {
+                        ImageRequest.Builder(context)
+                            .data(logoRes)
+                            .decoderFactory(SvgDecoder.Factory())
+                            .build()
+                    }
+                    AsyncImage(
+                        model = model,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Text(
+                        text = formatMDBListRating(provider, rating),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NuvioTheme.extendedColors.textSecondary
+                    )
                 }
-                AsyncImage(
-                    model = model,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Text(
-                    text = formatMDBListRating(provider, resolvedRating),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NuvioTheme.extendedColors.textSecondary
-                )
             }
         }
 

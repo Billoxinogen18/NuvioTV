@@ -266,7 +266,7 @@ internal fun PlaybackSettingsSections(
             item(key = "general_afr_header") {
                 PlaybackSectionHeader(
                     title = "Ajuste automático de fotogramas (AFR)",
-                    description = frameRateMatchingModeLabel(playerSettings.frameRateMatchingMode),
+                    description = generalUi.frameRateMatchingLabel,
                     expanded = afrExpanded,
                     onToggle = { afrExpanded = !afrExpanded },
                     focusRequester = afrHeaderFocus,
