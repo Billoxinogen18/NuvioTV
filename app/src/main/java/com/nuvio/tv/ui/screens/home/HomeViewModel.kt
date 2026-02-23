@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.recommendations.TvRecommendationManager
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
@@ -70,7 +71,8 @@ class HomeViewModel @Inject constructor(
     private val traktSettingsDataStore: TraktSettingsDataStore,
     private val tmdbService: TmdbService,
     private val tmdbMetadataService: TmdbMetadataService,
-    private val trailerService: TrailerService
+    private val trailerService: TrailerService,
+    private val tvRecommendationManager: TvRecommendationManager
 ) : ViewModel() {
     companion object {
         private const val TAG = "HomeViewModel"
@@ -725,6 +727,7 @@ class HomeViewModel @Inject constructor(
                 }
             }
         }
+
     }
 
     private fun mergeContinueWatchingItems(
@@ -1389,6 +1392,47 @@ class HomeViewModel @Inject constructor(
                 gridItems = if (state.gridItems == nextGridItems) state.gridItems else nextGridItems,
                 isLoading = false
             )
+        }
+
+        // Trending channel taking 1 item from first row, 1 item from second row alternatively.
+        // Assuming first 2 rows are usually popular movies and popular series.
+        val trendingList1 = displayRows.getOrNull(0)?.items.orEmpty()
+        val trendingList2 = displayRows.getOrNull(1)?.items.orEmpty()
+        
+        val mixedTrending = buildList {
+            val maxT = maxOf(trendingList1.size, trendingList2.size)
+            for (i in 0 until maxT) {
+                if (i < trendingList1.size) add(trendingList1[i])
+                if (i < trendingList2.size) add(trendingList2[i])
+            }
+        }.distinctBy { it.id }
+
+        if (mixedTrending.isNotEmpty()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    tvRecommendationManager.updateTrending(mixedTrending)
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        // Row at index 2 is typically "New Movies", and index 3 is "New Series".
+        // We merge them and sort by release info so the absolute newest content
+        // always floats to the top of the "New Releases" TV channel.
+        val newMovies = displayRows.getOrNull(2)?.items.orEmpty()
+        val newSeries = displayRows.getOrNull(3)?.items.orEmpty()
+
+        val newReleases = (newMovies + newSeries)
+            .distinctBy { it.id }
+            .filter { !it.releaseInfo.isNullOrBlank() }
+            .sortedByDescending { it.releaseInfo }
+        if (newReleases.isNotEmpty()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    tvRecommendationManager.updateNewReleases(newReleases)
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
