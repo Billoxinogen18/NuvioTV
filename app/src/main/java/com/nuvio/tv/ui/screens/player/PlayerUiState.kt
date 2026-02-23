@@ -70,6 +70,7 @@ data class PlayerUiState(
     val watchedEpisodeKeys: Set<Pair<Int, Int>> = emptySet(),
     val showEpisodeStreams: Boolean = false,
     val isLoadingEpisodeStreams: Boolean = false,
+    val isMoreEpisodeAddonsLoading: Boolean = false,
     val episodeStreamsError: String? = null,
     val episodeAllStreams: List<Stream> = emptyList(),
     val episodeSelectedAddonFilter: String? = null, // null significa "Todos"
@@ -82,6 +83,7 @@ data class PlayerUiState(
     // Panel lateral de fuentes (para cambiar enlaces durante la reproducción)
     val showSourcesPanel: Boolean = false,
     val isLoadingSourceStreams: Boolean = false,
+    val isMoreSourceAddonsLoading: Boolean = false,
     val sourceStreamsError: String? = null,
     val sourceAllStreams: List<Stream> = emptyList(),
     val sourceSelectedAddonFilter: String? = null, // null significa "Todos"
